@@ -47,36 +47,36 @@ effectDetail(heal_sleep_effect, heal_data(0.4, 1)).
 % MODIFIER ANTAR TIPE
 % ==========================
 % Super Effective (1.5x)
-type_modifier(fire, ice, 1.5).
-type_modifier(water, fire, 1.5). 
-type_modifier(water, rock, 1.5). 
-type_modifier(electric, water, 1.5). 
-type_modifier(electric, flying, 1.5). 
-type_modifier(rock, fire, 1.5). 
-type_modifier(rock, flying, 1.5). 
-type_modifier(rock, ice, 1.5). 
+modifier(fire, ice, 1.5).
+modifier(water, fire, 1.5). 
+modifier(water, rock, 1.5). 
+modifier(electric, water, 1.5). 
+modifier(electric, flying, 1.5). 
+modifier(rock, fire, 1.5). 
+modifier(rock, flying, 1.5). 
+modifier(rock, ice, 1.5). 
 
 % Not Effective (0.5x)
-type_modifier(fire, water, 0.5).
-type_modifier(fire, rock, 0.5).
-type_modifier(fire, fire, 0.5).
-type_modifier(water, electric, 0.5).
-type_modifier(water, water, 0.5).
-type_modifier(flying, electric, 0.5).
-type_modifier(flying, rock, 0.5).
-type_modifier(flying, ice, 0.5).
-type_modifier(rock, water, 0.5).
-type_modifier(rock, rock, 0.5).
-type_modifier(ice, water, 0.5).
-type_modifier(ice, fire, 0.5).
-type_modifier(ice, rock, 0.5).
-type_modifier(ice, water, 0.5).
-type_modifier(normal, rock, 0.5).
+modifier(fire, water, 0.5).
+modifier(fire, rock, 0.5).
+modifier(fire, fire, 0.5).
+modifier(water, electric, 0.5).
+modifier(water, water, 0.5).
+modifier(flying, electric, 0.5).
+modifier(flying, rock, 0.5).
+modifier(flying, ice, 0.5).
+modifier(rock, water, 0.5).
+modifier(rock, rock, 0.5).
+modifier(ice, water, 0.5).
+modifier(ice, fire, 0.5).
+modifier(ice, rock, 0.5).
+modifier(ice, water, 0.5).
+modifier(normal, rock, 0.5).
 
 %  Normal
-typeModifier(AttType, DefType, 1):-
-    \+ (type_modifier(AttType, DefType, 1.5)),
-    \+ (type_modifier(AttType, DefType, 0.5)).
+modifier(AttType, DefType, 1):-
+    \+ (modifier(AttType, DefType, 1.5)),
+    \+ (modifier(AttType, DefType, 0.5)).
 
 
 % ==========================
@@ -86,6 +86,6 @@ typeModifier(AttType, DefType, 1):-
 calculateDamage(Skill, TipeTarget, Atk, Def, BaseDmg, TotalDmg) :-
     skill(Skill, TipeSkill, Power, _),
     BaseDmg is (Power * Atk / Def) * 1/5,
-    type_modifier(TipeSkill, TipeTarget, Mod),
+    modifier(TipeSkill, TipeTarget, Mod),
     TotalDmg is round(BaseDmg * Mod).
-
+    
