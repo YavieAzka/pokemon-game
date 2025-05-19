@@ -12,44 +12,7 @@ pokemon(geodude, rare, rock, 30, 20, 25, tackle, rock_throw, none).
 pokemon(snorlax, epic, normal, 70, 30, 20, tackle, rest, none).
 pokemon(articuno, legendary, ice, 60, 28, 35, gust, ice_shard, none).
 
-% type_modifier(Attack, Defend, x%Modifier)
 
-% Super Effective (1.5x)
-type_modifier(fire, ice, 1.5).
-type_modifier(water, fire, 1.5). 
-type_modifier(water, rock, 1.5). 
-type_modifier(electric, water, 1.5). 
-type_modifier(electric, flying, 1.5). 
-type_modifier(rock, fire, 1.5). 
-type_modifier(rock, flying, 1.5). 
-type_modifier(rock, ice, 1.5). 
-
-% Not Effective (0.5x)
-type_modifier(fire, water, 0.5).
-type_modifier(fire, rock, 0.5).
-type_modifier(fire, fire, 0.5).
-type_modifier(water, electric, 0.5).
-type_modifier(water, water, 0.5).
-type_modifier(flying, electric, 0.5).
-type_modifier(flying, rock, 0.5).
-type_modifier(flying, ice, 0.5).
-type_modifier(rock, water, 0.5).
-type_modifier(rock, rock, 0.5).
-type_modifier(ice, water, 0.5).
-type_modifier(ice, fire, 0.5).
-type_modifier(ice, rock, 0.5).
-type_modifier(ice, water, 0.5).
-type_modifier(normal, rock, 0.5).
-
-type_modifier(AttType, DefType, 1):-
-    \+ (type_modifier(AttType, DefType, 1.5)),
-    \+ (type_modifier(AttType, DefType, 0.5)).
-
-damage_calc(Power, ATK, DEF, AttType, DefType, Damage) :- 
-    DEF > 0,
-    type_modifier(AttType, DefType, Modifier),
-    Raw is (Power * ATK / DEF * 0.2),
-    Damage is Raw * Modifier. 
 
 
 % BaseExpRarity
