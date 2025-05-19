@@ -14,7 +14,7 @@ init_grass(0) :- !.
 init_grass(N) :-
     random(0, 8, X),
     random(0, 8, Y),
-    \+ tile(X, Y, _),  % hanya isi jika belum ada
+    \+ tile(X, Y, _),  
     assertz(tile(X, Y, grass)),
     N1 is N - 1,
     init_grass(N1).
