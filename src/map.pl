@@ -56,7 +56,7 @@ print_row(X, Y) :-
 
 print_map(8) :- !.
 print_map(Y) :-
-    print_row(0, Y),
+    print_row(0, Y),        
     Y1 is Y + 1,
     print_map(Y1).
 
