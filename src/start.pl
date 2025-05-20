@@ -24,3 +24,4 @@ make_pokeballs(0, []) :- !.
 make_pokeballs(N, [pokeball(kosong)|T]) :-
     N1 is N - 1,
     make_pokeballs(N1, T).
+
