@@ -3,16 +3,6 @@
 :- dynamic(moves_left/1).
 :- dynamic(pokemon_location/5). % Name, Rarity, X, Y, Level
 
-% Fakta Pokémon
-pokemon(charmander, common, fire, 5, 0, 35, 15, 10, scratch, ember, charmeleon).
-pokemon(squirtle, common, water, 5, 0, 40, 12, 15, tackle, water_gun, wartotle).
-pokemon(pidgey, common, flying, 5, 0, 30, 14, 10, tackle, gust, none).
-pokemon(charmeleon, common, fire, 5, 0, 0, 0, 0, ember, fire_spin, none).
-pokemon(wartortle, common, water, 5, 0, 0, 0, 0, water_gun, bubble, none).
-pokemon(pikachu, rare, electric, 5, 0, 30, 16, 10, shock, quick_attack, none).
-pokemon(geodude, rare, rock, 5, 0, 30, 20, 25, tackle, rock_throw, none).
-pokemon(snorlax, epic, normal, 5, 0, 70, 30, 20, tackle, rest, none).
-pokemon(articuno, legendary, ice, 5, 0, 60, 28, 35, gust, ice_shard, none).
 
 % Inisialisasi jumlah move
 init_moves :- 
