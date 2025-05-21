@@ -99,7 +99,7 @@ level_up_pokemon(Name) :-
 
 
 % ==================
-FAKTA: evolution_level(PokemonName, TargetEvolutionName, RequiredLevel)
+% FAKTA: evolution_level(PokemonName, TargetEvolutionName, RequiredLevel)
 % ==================
 evolution_level(charmander, charmeleon, 15).
 evolution_level(squirtle, wartortle, 15).
