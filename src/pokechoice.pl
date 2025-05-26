@@ -1,3 +1,7 @@
+:- dynamic(pokemon/11).
+:- dynamic(evolution_level/3).
+
+
 % ==================
 % FAKTA: pokemon(Name, Rarity, Type, Level, EXP HP, ATK, DEF, Skill1, Skill2, EvolvedForm)
 % ==================
@@ -83,42 +87,50 @@ level_up(Name, Rarity, Type, CurrentLevel, CurrentExp, CurrentHP, CurrentATK, Cu
     NewDEF is CurrentDEF + 1, 
     NewSkill1 = CurrentSkill1,
     get_skill2(Name, NewLevel, NewSkill2), 
-    NewEvolvedForm = EvolvedForm,
     retract(pokemon(Name, Rarity, Type, _, _, _, _, _, _, _, _)),
-    assertz(pokemon(NewEvolvedForm, Rarity, Type, NewLevel, NewExp, NewHP, NewATK, NewDEF, NewSkill1, NewSkill2, EvolvedForm)),
-
+    assertz(pokemon(Name, Rarity, Type, NewLevel, NewExp, NewHP, NewATK, NewDEF, NewSkill1, NewSkill2, EvolvedForm)),
+    format('~w leveled up to level ~w!~n', [Name, NewLevel]),
     format('HP: ~w -> ~w, ATK: ~w -> ~w, DEF: ~w -> ~w~n', [CurrentHP, NewHP, CurrentATK, NewATK, CurrentDEF, NewDEF]),
-    format('Skill1: ~w, Skill2: ~w~n', [NewSkill1, NewSkill2]).
+    format('Skill1: ~w, Skill2: ~w~n', [NewSkill1, NewSkill2]), !.
 
+level_up(Name, _, _, _, _, _, _, _, _, _, _) :-
+    format('Cannot level up ~w: insufficient EXP or invalid pokemon. ~n', [Name]),
+    !.
 % ==================
 % Rule: Level Up Pokemon
 % ==================
 level_up_pokemon(Name) :-
     pokemon(Name, Rarity, Type, Level, Exp, HP, ATK, DEF, Skill1, Skill2, EvolvedForm),
-    level_up(Name, Rarity, Type, Level, Exp, HP, ATK, DEF, Skill1, Skill2, EvolvedForm).
-
+    ( level_up(Name, Rarity, Type, Level, Exp, HP, ATK, DEF, Skill1, Skill2, EvolvedForm) ->
+        evolve(Name, _)
+    ; true).
 
 % ==================
-FAKTA: evolution_level(PokemonName, TargetEvolutionName, RequiredLevel)
+% FAKTA: evolution_level(PokemonName, TargetEvolutionName, RequiredLevel)
 % ==================
 evolution_level(charmander, charmeleon, 15).
 evolution_level(squirtle, wartortle, 15).
 
-% ==================
-% RULE: can_evolve
-% ================== 
-can_evolve(Name, CurrentLevel, EvolvedForm):- 
-    evolution_level(Name, EvolvedForm, RequiredLevel),
-    CurrentLevel >= RequiredLevel.
+% % ==================
+% % RULE: can_evolve
+% % ================== 
+% can_evolve(Name, CurrentLevel, EvolvedForm):- 
+%     evolution_level(Name, EvolvedForm, RequiredLevel),
+%     CurrentLevel >= RequiredLevel.
 
 % ==================
 % RULE: Evolve
 % ==================
 evolve(Name, NewName) :-
-    pokemon(Name, Rarity, Type, Level, Exp, HP, ATK, DEF, _Skill1, _Skill2, _),
-    can_evolve(Name, Level, EvolvedForm),
+    pokemon(Name, Rarity, Type, Level, Exp, HP, ATK, DEF, _, _, EvolvedForm),
+    EvolvedForm \= none, 
+    evolution_level(Name, EvolvedForm, RequiredLevel),
+    Level >= RequiredLevel,
     pokemon(EvolvedForm, _, _, _, _, _, _, _, EvolvedSkill1, EvolvedSkill2, _),
     retract(pokemon(Name, Rarity, Type, _, _, _, _, _, _, _, _)),
     assertz(pokemon(EvolvedForm, Rarity, Type, Level, Exp, HP, ATK, DEF, EvolvedSkill1, EvolvedSkill2, none)),
     NewName = EvolvedForm,
-    format('~w berevolusi menjadi ~w!~n', [Name, EvolvedForm]).
+    format('~w berevolusi menjadi ~w!~n', [Name, EvolvedForm]), !.
+
+evolve(Name, _) :-
+    format('Cannot evolve ~w: level too low or no evolved form', [Name]), !.
