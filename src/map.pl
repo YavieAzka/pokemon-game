@@ -17,7 +17,7 @@ init_player :-
     assertz(player_pos(X, Y)).
 
 % Cek apakah petak kosong (tidak ada tile atau pemain)
-is_tile_empty(X, Y) :-
+isTileEmpty(X, Y) :-
     \+ tile(X, Y, _),
     \+ player_pos(X, Y).
 
@@ -32,7 +32,7 @@ init_grass(N, Tries) :-
     Tries > 0,
     random(0, 8, X),
     random(0, 8, Y),
-    is_tile_empty(X, Y),  
+    isTileEmpty(X, Y),  
     assertz(tile(X, Y, grass)),
     N1 is N - 1,
     Tries1 is Tries - 1,
@@ -51,7 +51,7 @@ init_common(N, Tries) :-
     Tries > 0,
     random(0, 8, X),
     random(0, 8, Y),
-    is_tile_empty(X, Y),
+    isTileEmpty(X, Y),
     assertz(tile(X, Y, common)),
     N1 is N - 1,
     Tries1 is Tries - 1,

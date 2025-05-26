@@ -1,5 +1,4 @@
-:- dynamic (current_hp/2).
-:- dynamic (status_effect/2).
+
 % ==========================
 % FAKTA SKILL DAN EFEK
 % ==========================
@@ -10,7 +9,7 @@
 % ==========================
 % skill(NamaSkill, Tipe, Power, EfekID)
 skillPokemon(tackle, normal, 35, no_effect).
-skillPokemon(scracth, normal, 35, no_effect).
+skillPokemon(scracth, normal, 35, no_effect) .
 skillPokemon(ember, fire, 40, burn_effect).
 skillPokemon(water_gun, water, 40, no_effect).
 skillPokemon(gust, flying, 30, no_effect).
@@ -86,10 +85,10 @@ modifier(AttType, DefType, 1):-
 % ==========================
 % calculateDamage(Skill, TipeTarget, Atk, Def, BaseDamage, TotalDamage)
 calculateDamage(Skill, TipeTarget, Atk, Def, BaseDmg, TotalDmg) :-
-    skill(Skill, TipeSkill, Power, _),
+    skillPokemon(Skill, TipeSkill, Power, _),
     BaseDmg is (Power * Atk / Def) * 1/5,
     modifier(TipeSkill, TipeTarget, Mod),
-    TotalDmg is round(BaseDmg * Mod).
+    TotalDmg is truncate(BaseDmg * Mod).
 
 
 
@@ -106,6 +105,39 @@ evalEffect(Skill, OutputEff):-
     ).
 
 % applyEff akan mengaplikasikan efek ke target berdasarkan probabilitas
+applyEff(burn_data(Chance, Dmg, Dur), burn, Applied) :-
+    isSuceed(Chance),
+    active_pokemon(enemy, Target),
+    assertz(status_effect(Target, burn(Dmg, Dur))),
+    Applied = burn_applied.
+
+applyEff(dot_data(Dmg, Dur), dot, Applied) :-
+    active_pokemon(enemy, Target),
+    assertz(status_effect(Target, dot(Dmg, Dur))),
+    Applied = dot_applied.
+
+applyEff(debuff_data(Stat, Chance, Delta), debuff, Applied) :-
+    isSuceed(Chance),
+    active_pokemon(enemy, Target),
+    assertz(status_effect(Target, debuff(Stat, Delta))),
+    Applied = debuff_applied.
+
+applyEff(paralyze_data(Chance, FailChance), paralyze, Applied) :-
+    isSuceed(Chance),
+    active_pokemon(enemy, Target),
+    assertz(status_effect(Target, paralyze(FailChance))),
+    Applied = paralyze_applied.
+
+applyEff(heal_data(Percent, Turns), heal, Applied) :-
+    active_pokemon(player, Self),
+    assertz(status_effect(Self, heal_sleep(Percent, Turns))),
+    Applied = heal_applied.
+
+
+
+
+
+
 
 % Menghasilkan true jika angka acak <= Chance
 isSuceed(Chance) :-
@@ -120,3 +152,4 @@ get_current_hp(Pokemon, HP) :- current_hp(Pokemon, HP).
 set_current_hp(Pokemon, NewHP) :-
     retractall(current_hp(Pokemon, _)),
     assertz(current_hp(Pokemon, NewHP)).
+

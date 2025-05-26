@@ -31,7 +31,7 @@ defend(Pokemon) :-
     assertz(status_effect(Pokemon, defend)).
 
 % Choice 3: Use Skill
-use_skill(PlayerPokemon, OpponentPokemon, Skill) :-
+useSkill(PlayerPokemon, OpponentPokemon, Skill) :-
     pokemon(PlayerPokemon, _, PlayerType, _, _, PlayerHP, PlayerATK, _, PlayerSkill1, PlayerSkill2, _),
     pokemon(OpponentPokemon, _, OpponentType, _, OpponentHP, OpponentATK, _, OpponentSkill1, OpponentSkill2, _),
     (Skill = PlayerSkill1 ; Skill = PlayerSkill2),
@@ -49,14 +49,14 @@ use_skill(PlayerPokemon, OpponentPokemon, Skill) :-
     !.
 
 % Is Alive boolean 
-is_alive(Pokemon) :-
+isAlive(Pokemon) :-
     pokemon(Pokemon, _, _, _, HP, _, _, _, _, _, _),
     HP > 0.
 
 % Battle Loop 
 battle_loop(PlayerPokemon, OpponentPokemon) :-
-    is_alive(PlayerPokemon),
-    is_alive(OpponentPokemon),
+    isAlive(PlayerPokemon),
+    isAlive(OpponentPokemon),
     format('~nYour turn! Choose an action:~n'),
     format('1. Attack~n'),
     format('2. Defend~n'),
@@ -69,12 +69,12 @@ battle_loop(PlayerPokemon, OpponentPokemon) :-
     ; Action = 3 -> 
         format('Choose a skill: ~w or ~w~n', [PlayerSkill1, PlayerSkill2]),
         read(Skill),
-        use_skill(PlayerPokemon, OpponentPokemon, Skill)
+        useSkill(PlayerPokemon, OpponentPokemon, Skill)
     ; 
         format('Invalid action! Please choose again.~n')
     ),
     % Opponent turn
-    is_alive(OpponentPokemon),
+    isAlive(OpponentPokemon),
     format('Opponent\'s turn! ~w attacks!~n', [OpponentPokemon]),
     attack(OpponentPokemon, PlayerPokemon),
     battle_loop(PlayerPokemon, OpponentPokemon).
@@ -86,3 +86,26 @@ start_battle(PlayerPokemon, OpponentPokemon) :-
     format('Battle starts between ~w and ~w!~n', [PlayerPokemon, OpponentPokemon]),
     battle_loop(PlayerPokemon, OpponentPokemon),
     format('Battle ended!~n').
+
+
+% Tambahkan Pokemon ke pokeball
+add_pokemon_to_inventory(PokemonID) :-
+    inventory(pokeball, kosong, -1),
+    retract(inventory(pokeball, kosong, -1)),
+    assertz(inventory(pokeball, terisi, PokemonID)), !.
+
+% Gagal karena inventory penuh atau tidak ada pokeball kosong
+add_pokemon_to_inventory(_) :-
+    write('Tas penuh atau tidak ada Pokeball kosong!'), nl, fail.
+
+
+% switch(idxDeck, idxTas)
+switch(IdxDeck, IdxInv) :-
+    findall(ID, inventory(pokeball, terisi, ID), List),
+    nth1(IdxInv, List, NewPokemon),
+    retract(inventory(pokeball, terisi, NewPokemon)),
+    assertz(inventory(pokeball, kosong, -1)),
+
+    % Ganti Pokémon aktif di deck
+    switch_active_pokemon(IdxDeck, NewPokemon),
+    write('Pokemon berhasil ditukar!'), nl.
