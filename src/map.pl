@@ -2,7 +2,8 @@
 :- dynamic(player_pos/2).
 :- dynamic(moves_left/1).
 :- dynamic(pokemon_location/5). % Name, Rarity, X, Y, Level
-
+:- dynamic(inventory/3). % pokeball, kosong/terisi, PokemonID
+:- dynamic(player_pokemon/6). % Name, Level, CurrentHP, MaxHP, ATK, DEF
 
 % Inisialisasi jumlah move
 init_moves :- 
@@ -16,6 +17,24 @@ init_player :-
     retractall(player_pos(_, _)),
     assertz(player_pos(X, Y)).
 
+% Inisialisasi Pokémon pemain berdasarkan party
+init_player_pokemon :-
+    retractall(player_pokemon(_, _, _, _, _, _)),
+    party(PokemonList),
+    init_pokemon_from_list(PokemonList).
+
+init_pokemon_from_list([]).
+init_pokemon_from_list([Name|Rest]) :-
+    pokemon(Name, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
+    pokemon_location(Name, _, _, _, Level),
+    assertz(player_pokemon(Name, Level, MaxHP, MaxHP, ATK, DEF)),
+    init_pokemon_from_list(Rest).
+init_pokemon_from_list([Name|Rest]) :-
+    pokemon(Name, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
+    \+ pokemon_location(Name, _, _, _, _),
+    assertz(player_pokemon(Name, 5, MaxHP, MaxHP, ATK, DEF)),
+    init_pokemon_from_list(Rest).
+
 % Cek apakah petak kosong (tidak ada tile atau pemain)
 isTileEmpty(X, Y) :-
     \+ tile(X, Y, _),
@@ -24,6 +43,12 @@ isTileEmpty(X, Y) :-
 % Cek apakah petak adalah rumput dan belum ditempati Pokémon
 is_grass_empty(X, Y) :-
     tile(X, Y, grass),
+    \+ pokemon_location(_, _, X, Y, _).
+
+% Cek apakah petak valid untuk Pokémon common (kosong atau rumput, belum ditempati)
+is_valid_for_common(X, Y) :-
+    (tile(X, Y, grass); \+ tile(X, Y, _)),
+    \+ player_pos(X, Y),
     \+ pokemon_location(_, _, X, Y, _).
 
 % Inisialisasi rumput dengan batas percobaan
@@ -51,8 +76,11 @@ init_common(N, Tries) :-
     Tries > 0,
     random(0, 8, X),
     random(0, 8, Y),
-    isTileEmpty(X, Y),
+    is_valid_for_common(X, Y),
+    select_pokemon_by_rarity(common, Name),
+    random(3, 16, Level),
     assertz(tile(X, Y, common)),
+    assertz(pokemon_location(Name, common, X, Y, Level)),
     N1 is N - 1,
     Tries1 is Tries - 1,
     init_common(N1, Tries1).
@@ -61,7 +89,7 @@ init_common(N, Tries) :-
     Tries1 is Tries - 1,
     init_common(N, Tries1).
 init_common(_, 0) :- 
-    write('Error: Gagal menempatkan Pokémon common, tidak cukup petak kosong!'), nl,
+    write('Error: Gagal menempatkan Pokemon common, tidak cukup petak kosong atau rumput!'), nl,
     fail.
 
 % Menghitung panjang daftar
@@ -108,7 +136,7 @@ init_pokemon_rarity(N, Rarity, Tries) :-
     Tries1 is Tries - 1,
     init_pokemon_rarity(N, Rarity, Tries1).
 init_pokemon_rarity(_, _, 0) :- 
-    write('Error: Gagal menempatkan Pokémon, tidak cukup petak rumput kosong!'), nl,
+    write('Error: Gagal menempatkan Pokemon, tidak cukup petak rumput kosong!'), nl,
     fail.
 
 % Inisialisasi semua Pokémon dengan rarity di atas common
@@ -124,6 +152,8 @@ init_map :-
     retractall(pokemon_location(_, _, _, _, _)),
     init_moves,
     init_player,
+    init_inventory,
+    init_player_pokemon,
     init_grass(32, 1000),
     init_common(10, 1000),
     init_pokemon.
@@ -166,7 +196,7 @@ show_pokemon_locations :-
 show_pokemon_locations.
 
 % Validasi dan proses pergerakan
-move(w) :-
+move(w, Status) :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     Y1 is Y - 1,
@@ -178,12 +208,13 @@ move(w) :-
         assertz(moves_left(M1)),
         write('Bergerak ke atas'), nl,
         write('Move left: '), write(M1), nl,
-        check_tile(X, Y1)
+        check_tile(X, Y1, Status)
     ;
-        write('Gagal bergerak ke atas! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl
+        write('Gagal bergerak ke atas! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
+        Status = no_battle
     ).
 
-move(a) :-
+move(a, Status) :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     X1 is X - 1,
@@ -195,12 +226,13 @@ move(a) :-
         assertz(moves_left(M1)),
         write('Bergerak ke kiri'), nl,
         write('Move left: '), write(M1), nl,
-        check_tile(X1, Y)
+        check_tile(X1, Y, Status)
     ;
-        write('Gagal bergerak ke kiri! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl
+        write('Gagal bergerak ke kiri! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
+        Status = no_battle
     ).
 
-move(s) :-
+move(s, Status) :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     Y1 is Y + 1,
@@ -212,12 +244,13 @@ move(s) :-
         assertz(moves_left(M1)),
         write('Bergerak ke bawah'), nl,
         write('Move left: '), write(M1), nl,
-        check_tile(X, Y1)
+        check_tile(X, Y1, Status)
     ;
-        write('Gagal bergerak ke bawah! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl
+        write('Gagal bergerak ke bawah! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
+        Status = no_battle
     ).
 
-move(d) :-
+move(d, Status) :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     X1 is X + 1,
@@ -229,86 +262,149 @@ move(d) :-
         assertz(moves_left(M1)),
         write('Bergerak ke kanan'), nl,
         write('Move left: '), write(M1), nl,
-        check_tile(X1, Y)
+        check_tile(X1, Y, Status)
     ;
-        write('Gagal bergerak ke kanan! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl
+        write('Gagal bergerak ke kanan! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
+        Status = no_battle
     ).
 
+% Menangkap Pokémon
+catch_pokemon(Name, Rarity) :-
+    (Rarity = common -> BaseRate is 40;
+     Rarity = rare -> BaseRate is 30;
+     Rarity = epic -> BaseRate is 25;
+     Rarity = legendary -> BaseRate is 20),
+    random(0, 36, RandomRate),
+    CatchRate is BaseRate + RandomRate,
+    write('Hasil catch rate: '), write(CatchRate), nl,
+    (CatchRate > 50 ->
+        write('Kamu berhasil menangkap '), write(Name), write('!'), nl,
+        pokemon(Name, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
+        pokemon_location(Name, Rarity, X, Y, Level),
+        addPokemonInventory(Name),
+        assertz(player_pokemon(Name, Level, MaxHP, MaxHP, ATK, DEF)),
+        retract(pokemon_location(Name, Rarity, X, Y, _)),
+        (tile(X, Y, common) -> retract(tile(X, Y, common)); true)
+    ;
+        write('Kamu gagal menangkap '), write(Name), write('!'), nl,
+        write('Persiapkan dirimu! Pertarungan dimulai!'), nl,
+        select_player_pokemon(PlayerPokemon),
+        start_battle(PlayerPokemon, Name)
+    ).
+
+% Memilih Pokémon pemain untuk bertarung
+select_player_pokemon(PlayerPokemon) :-
+    party(PokemonList),
+    (PokemonList \= [] ->
+        write('Pilih Pokemon untuk bertarung: '), write(PokemonList), nl,
+        read(PlayerPokemon),
+        member(PlayerPokemon, PokemonList),
+        write('Kamu memilih '), write(PlayerPokemon), write('!'), nl
+    ;
+        write('Kamu tidak memiliki Pokemon di party!'), nl,
+        fail
+    ).
+
+% Interaksi dengan Pokémon
+interact(Name, Rarity, Status) :-
+    write('Pilih opsi (1 untuk Bertarung, 2 untuk Tangkap, 3 untuk Kabur): '), read(Choice), nl,
+    (Choice = 1 ->
+        select_player_pokemon(PlayerPokemon),
+        start_battle(PlayerPokemon, Name),
+        Status = battle
+    ; Choice = 2 ->
+        catch_pokemon(Name, Rarity),
+        Status = no_battle
+    ; Choice = 3 ->
+        write('Kamu kabur seperti noob!'), nl,
+        Status = no_battle
+    ;
+        write('Pilihan salah! Masukkan 1, 2, atau 3.'), nl,
+        interact(Name, Rarity, Status)
+    ).
+
+% Memulihkan 20% HP semua Pokémon
+heal_pokemon :-
+    player_pokemon(Name, Level, CurrentHP, MaxHP, ATK, DEF),
+    NewHP is min(MaxHP, CurrentHP + (MaxHP * 0.2)),
+    retract(player_pokemon(Name, Level, CurrentHP, MaxHP, ATK, DEF)),
+    assertz(player_pokemon(Name, Level, NewHP, MaxHP, ATK, DEF)),
+    fail.
+heal_pokemon :-
+    write('HP Pokemon dipulihkan sebanyak 20% dari total max HP masing-masing.'), nl.
+
 % Cek petak yang dimasuki pemain
-check_tile(X, Y) :-
+check_tile(X, Y, Status) :-
     (tile(X, Y, grass) ->
         (pokemon_location(Name, Rarity, X, Y, Level) ->
             write('Kamu memasuki semak-semak!'), nl,
-            write('Kamu menemukan '), write(Name), write(' level '), write(Level), 
-            write(' dengan rarity '), write(Rarity), write('! Pilih opsi:'), nl,
+            write('Kamu menemukan '), write(Name), write(' dengan rarity '), write(Rarity), write('! Pilih opsi:'), nl,
             write('1. Bertarung'), nl,
             write('2. Tangkap'), nl,
-            write('3. Kabur (noob)'), nl
+            write('3. Kabur (noob)'), nl,
+            interact(Name, Rarity, Status)
         ;
             write('Kamu memasuki semak-semak!'), nl,
-            write('Sepertinya tidak ada tanda-tanda kehidupan disini...'), nl
+            write('Sepertinya tidak ada tanda-tanda kehidupan disini...'), nl,
+            Status = no_battle
         )
     ;
-        (tile(X, Y, common) ->
-            write('Kamu menemukan Pokemon common! Pilih opsi:'), nl,
+        (tile(X, Y, common), pokemon_location(Name, Rarity, X, Y, Level) ->
+            write('Kamu menemukan '), write(Name), write(' dengan rarity '), write(Rarity), write('! Pilih opsi:'), nl,
             write('1. Bertarung'), nl,
             write('2. Tangkap'), nl,
-            write('3. Kabur (noob)'), nl
+            write('3. Kabur (noob)'), nl,
+            interact(Name, Rarity, Status)
         ;
-            true % Petak kosong, tidak ada aksi khusus
+            Status = no_battle
         )
     ),
     heal_pokemon.
-
-% Dummy predicate untuk pemulihan HP
-heal_pokemon :-
-    write('HP Pokemon dipulihkan sebanyak 20% dari total max HP masing-masing.'), nl.
 
 % Validasi input pengguna
 valid_input(w).
 valid_input(a).
 valid_input(s).
 valid_input(d).
-valid_input(['EXIT']).
+valid_input(i).
+valid_input('I').
 
 % Membaca input pengguna
 read_input(Input) :-
-    write('Masukkan arah (W/A/S/D) atau [EXIT] untuk keluar: '),
+    write('Masukkan arah (W/A/S/D) atau I (lihat inventaris): '),
     read(Input).
 
 % Loop utama permainan
 game_loop :-
     moves_left(M),
     (M = 0 ->
-        write('Langkah yang tersisa sudah habis! Masukkan [EXIT] untuk keluar.'), nl,
-        showMap,
-        read_input(Input),
-        (Input = ['EXIT'] ->
-            write('Permainan selesai!'), nl
-        ;
-            write('Langkah habis! Hanya [EXIT] yang diperbolehkan.'), nl,
-            game_loop
-        )
+        write('Langkah yang tersisa sudah habis! Permainan selesai.'), nl,
+        showMap
     ;
         read_input(Input),
-        (Input = ['EXIT'] ->
-            write('Permainan selesai!'), nl
+        ((Input = i ; Input = 'I') ->
+            showBag,
+            showMap,
+            game_loop
+        ; Input = ['EXIT'] ->
+            write('Perintah [EXIT] dinonaktifkan. Masukkan W, A, S, D, atau I.'), nl,
+            showMap,
+            game_loop
+        ; valid_input(Input) ->
+            move(Input, Status),
+            (Status = no_battle -> showMap; true),
+            game_loop
         ;
-            (valid_input(Input) ->
-                move(Input),
-                showMap,
-                game_loop
-            ;
-                write('Input salah! Harap masukkan W, A, S, D, atau [EXIT].'), nl,
-                showMap,
-                game_loop
-            )
+            write('Input salah! Harap masukkan W, A, S, D, atau I.'), nl,
+            showMap,
+            game_loop
         )
     ).
 
 % Mulai permainan
 moveStart :-
+    start_game,
     init_map,
-    write('Permainan dimulai! Gunakan W (atas), A (kiri), S (bawah), D (kanan) untuk bergerak.'), nl,
+    write('Permainan dimulai! Gunakan W (atas), A (kiri), S (bawah), D (kanan), atau I (lihat inventaris).'), nl,
     showMap,
     game_loop.
