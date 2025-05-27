@@ -239,7 +239,8 @@ check_tile(X, Y) :-
     (tile(X, Y, grass) ->
         (pokemon_location(Name, Rarity, X, Y, Level) ->
             write('Kamu memasuki semak-semak!'), nl,
-            write('Kamu menemukan '), write(Name), write(' dengan rarity '), write(Rarity), write('! Pilih opsi:'), nl,
+            write('Kamu menemukan '), write(Name), write(' level '), write(Level), 
+            write(' dengan rarity '), write(Rarity), write('! Pilih opsi:'), nl,
             write('1. Bertarung'), nl,
             write('2. Tangkap'), nl,
             write('3. Kabur (noob)'), nl
