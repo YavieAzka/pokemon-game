@@ -1,7 +1,3 @@
-% inventory(Item, State, ID).
-% State = kosong / terisi
-% ID hanya digunakan jika pokeball terisi oleh Pokemon tertentu
-
 :- dynamic(inventory/3).
 
 % Inisialisasi tas dengan 20 pokeball kosong
@@ -23,8 +19,8 @@ showBag :-
 
 displayBag(Label) :-
     inventory(pokeball, kosong, -1), Label = 'Pokeball Kosong'.
-displayBag(Label) :-
-    inventory(pokeball, terisi, _), Label = 'Pokeball Terisi'.
+displayBag(PokemonID) :-
+    inventory(pokeball, terisi, PokemonID).
 displayBag(Label) :-
     inventory(tools, _, _), Label = 'Tools'.
 
@@ -82,7 +78,6 @@ printSelKosong(N) :-
     N1 is N - 1,
     printSelKosong(N1).
 
-
 % Tambahkan Pokemon ke pokeball
 addPokemonInventory(PokemonID) :-
     inventory(pokeball, kosong, -1),
@@ -92,4 +87,3 @@ addPokemonInventory(PokemonID) :-
 % Gagal karena inventory penuh atau tidak ada pokeball kosong
 addPokemonInventory(_) :-
     write('Tas penuh atau tidak ada Pokeball kosong!'), nl, fail.
-
