@@ -1,91 +1,125 @@
-:- [skill].
-:- [pokechoice].
-:- [map].
-:- [start].
+
+:- dynamic(player_pokemon/6).
+:- dynamic(status_effect/2).
+
 
 % Select pokemon from party 
 select_pokemon(Pokemon) :- 
-    pokemon(Pokemon, _, _, _, _, _, _, _, _, _, _),
-    format('You selected ~w.~n', [Pokemon]).
+    player_pokemon(Pokemon, Level, CurrentHP, MaxHP, ATK, DEF),
+    write('You selected '), write(Pokemon), write('.'), nl.
+
+% Cek apakah Pokémon hidup
+isAlive(Pokemon) :-
+    player_pokemon(Pokemon, _, CurrentHP, _, _, _),
+    CurrentHP > 0.
 
 % Choice: Attack 
 attack(PlayerPokemon, OpponentPokemon) :- 
-    pokemon(PlayerPokemon, _, PlayerType, _, _, PlayerHP, PlayerATK, _, PlayerSkill1, PlayerSkill2, _),
-    pokemon(OpponentPokemon, _, OpponentType, _, OpponentHP, OpponentATK, _, OpponentSkill1, OpponentSkill2, _),
-    format('~w attacks ~w!~n', [PlayerPokemon, OpponentPokemon]),
-    calculate_damage(Power, PlayerATK, OpponentType, Damage),
-    NewOpponentHP is OpponentHP - Damage,
-    format('~w takes ~w damage! HP: ~w -> ~w~n', [OpponentPokemon, Damage, OpponentHP, NewOpponentHP]),
-    (NewOpponentHP =< 0 ->
-        format('~w has fainted!~n', [OpponentPokemon])
-    ; 
-        format('~w is still standing with HP: ~w~n', [OpponentPokemon, NewOpponentHP])
-    ),
-    !.
+    player_pokemon(PlayerPokemon, _, _, _, PlayerATK, _),
+    player_pokemon(OpponentPokemon, Level, OpponentHP, MaxHP, _, DEF),
+    pokemon(PlayerPokemon, _, PlayerType, _, _, _, _, _, _, _, _),
+    pokemon(OpponentPokemon, _, OpponentType, _, _, _, _, _, _, _, _),
 
+    (   status_effect(OpponentPokemon, defend) ->
+        % Calculate damage with reduced effect by 30% when defending
+        calculate_damage(20, PlayerATK, OpponentDEF, Damage),
+        ReducedDamage is Damage * 0.7,  % Reduce damage by 30%
+        write(OpponentPokemon), write(' is defending! The damage is reduced by 30%.'), nl
+    ;   % If not defending, calculate normal damage
+        calculate_damage(20, PlayerATK, OpponentDEF, Damage),
+        ReducedDamage is Damage
+    ),
+
+    NewOpponentHP is OpponentHP - ReducedDamage,
+    write(PlayerPokemon), write(' attacks '), write(OpponentPokemon), write('!'), nl,
+    write(OpponentPokemon), write(' takes '), write(ReducedDamage), write(' damage! HP: '), 
+    write(OpponentHP), write(' -> '), write(NewOpponentHP), nl,
+
+    retract(player_pokemon(OpponentPokemon, Level, OpponentHP, MaxHP, ATK, DEF)),
+    assertz(player_pokemon(OpponentPokemon, Level, NewOpponentHP, MaxHP, ATK, DEF)).
+    
 
 % Choice: Defend 
 defend(Pokemon) :-
-    format('~w is defending!~n', [Pokemon]),
-    % Defend effect will be applied next attack, reduce 30% damage
+    write(Pokemon), write(' is defending!'), nl,
     assertz(status_effect(Pokemon, defend)).
 
-% Choice 3: Use Skill
+% Choice: Use Skill
 useSkill(PlayerPokemon, OpponentPokemon, Skill) :-
-    pokemon(PlayerPokemon, _, PlayerType, _, _, PlayerHP, PlayerATK, _, PlayerSkill1, PlayerSkill2, _),
-    pokemon(OpponentPokemon, _, OpponentType, _, OpponentHP, OpponentATK, _, OpponentSkill1, OpponentSkill2, _),
+    player_pokemon(PlayerPokemon, _, _, _, PlayerATK, _),
+    player_pokemon(OpponentPokemon, Level, OpponentHP, MaxHP, _, DEF),
+    pokemon(PlayerPokemon, _, PlayerType, _, _, _, _, _, PlayerSkill1, PlayerSkill2, _),
     (Skill = PlayerSkill1 ; Skill = PlayerSkill2),
     skillPokemon(Skill, SkillType, Power, EffectID),
-    format('~w uses ~w!~n', [PlayerPokemon, Skill]),
+    write(PlayerPokemon), write(' uses '), write(Skill), write('!'), nl,
     calculate_damage(Power, PlayerATK, OpponentType, Damage),
     NewOpponentHP is OpponentHP - Damage,
-    format('~w takes ~w damage! HP: ~w -> ~w~n', [OpponentPokemon, Damage, OpponentHP, NewOpponentHP]),
+    write(OpponentPokemon), write(' takes '), write(Damage), write(' damage! HP: '), 
+    write(OpponentHP), write(' -> '), write(NewOpponentHP), nl,
+    retract(player_pokemon(OpponentPokemon, Level, OpponentHP, MaxHP, ATK, DEF)),
+    assertz(player_pokemon(OpponentPokemon, Level, NewOpponentHP, MaxHP, ATK, DEF)),
     (NewOpponentHP =< 0 ->
-        format('~w has fainted!~n', [OpponentPokemon])
+        write(OpponentPokemon), write(' has fainted!'), nl
     ; 
-        format('~w is still standing with HP: ~w~n', [OpponentPokemon, NewOpponentHP])
+        write(OpponentPokemon), write(' is still standing with HP: '), write(NewOpponentHP), nl
     ),
     apply_effect(EffectID, PlayerPokemon, OpponentPokemon),
     !.
 
-% Is Alive boolean 
-isAlive(Pokemon) :-
-    pokemon(Pokemon, _, _, _, HP, _, _, _, _, _, _),
-    HP > 0.
-
-% Battle Loop 
 battle_loop(PlayerPokemon, OpponentPokemon) :-
-    isAlive(PlayerPokemon),
+    % First, check if either Pokémon has fainted
+    (   \+ isAlive(PlayerPokemon) ->  
+        write('Your '), write(PlayerPokemon), write(' has fainted! Battle lost!'), nl
+    ;   \+ isAlive(OpponentPokemon) ->  
+        write(OpponentPokemon), write(' has fainted! You win!'), nl
+    ;   % If both Pokémon are alive, continue the battle
+        write('Your turn! Choose an action:'), nl,
+        write('1. Attack'), nl,
+        write('2. Defend'), nl,
+        write('3. Use Skill'), nl,
+        read(Action),
+        write('Action received: '), write(Action), nl, % Logging
+        (Action = 1 -> 
+            attack(PlayerPokemon, OpponentPokemon),
+            opponent_turn(PlayerPokemon, OpponentPokemon),
+            battle_loop(PlayerPokemon, OpponentPokemon)
+        ; Action = 2 -> 
+            defend(PlayerPokemon),
+            opponent_turn(PlayerPokemon, OpponentPokemon),
+            battle_loop(PlayerPokemon, OpponentPokemon)
+        ; Action = 3 -> 
+            pokemon(PlayerPokemon, _, _, _, _, _, _, _, PlayerSkill1, PlayerSkill2, _),
+            write('Choose a skill: '), write(PlayerSkill1), write(' or '), write(PlayerSkill2), nl,
+            read(Skill),
+            useSkill(PlayerPokemon, OpponentPokemon, Skill),
+            opponent_turn(PlayerPokemon, OpponentPokemon),
+            battle_loop(PlayerPokemon, OpponentPokemon)
+        ; 
+            write('Invalid action! Please choose again.'), nl,
+            battle_loop(PlayerPokemon, OpponentPokemon)
+        )
+    ).
+
+% Giliran lawan
+opponent_turn(PlayerPokemon, OpponentPokemon) :-
     isAlive(OpponentPokemon),
-    format('~nYour turn! Choose an action:~n'),
-    format('1. Attack~n'),
-    format('2. Defend~n'),
-    format('3. Use Skill~n'),
-    read(Action),
-    (Action = 1 -> 
-        attack(PlayerPokemon, OpponentPokemon)
-    ; Action = 2 -> 
-        defend(PlayerPokemon)
-    ; Action = 3 -> 
-        format('Choose a skill: ~w or ~w~n', [PlayerSkill1, PlayerSkill2]),
-        read(Skill),
-        useSkill(PlayerPokemon, OpponentPokemon, Skill)
-    ; 
-        format('Invalid action! Please choose again.~n')
-    ),
-    % Opponent turn
-    isAlive(OpponentPokemon),
-    format('Opponent\'s turn! ~w attacks!~n', [OpponentPokemon]),
+    write('Opponent\'s turn! '), write(OpponentPokemon), write(' attacks!'), nl,
     attack(OpponentPokemon, PlayerPokemon),
-    battle_loop(PlayerPokemon, OpponentPokemon).
+    retract(status_effect(PlayerPokemon, defend)).
+opponent_turn(_, _).
 
 % Start Battle
 start_battle(PlayerPokemon, OpponentPokemon) :-
-    format('A wild ~w appears!~n', [OpponentPokemon]),
+    write('A wild '), write(OpponentPokemon), write(' appears!'), nl,
     select_pokemon(PlayerPokemon),
-    format('Battle starts between ~w and ~w!~n', [PlayerPokemon, OpponentPokemon]),
+    write('Battle starts between '), write(PlayerPokemon), write(' and '), write(OpponentPokemon), write('!'), nl,
+    % Inisialisasi lawan
+    pokemon(OpponentPokemon, _, _, Level, _, MaxHP, ATK, DEF, _, _, _),
+    assertz(player_pokemon(OpponentPokemon, Level, MaxHP, MaxHP, ATK, DEF)),
     battle_loop(PlayerPokemon, OpponentPokemon),
-    format('Battle ended!~n').
+    % Bersihkan lawan
+    retractall(player_pokemon(OpponentPokemon, _, _, _, _, _)),
+    write('Battle ended!'), nl.
 
 
 % Tambahkan Pokemon ke pokeball
@@ -109,3 +143,14 @@ switch(IdxDeck, IdxInv) :-
     % Ganti Pokémon aktif di deck
     switch_active_pokemon(IdxDeck, NewPokemon),
     write('Pokemon berhasil ditukar!'), nl.
+
+% Dummy calculate_damage untuk pengujian
+calculate_damage(Power, ATK, _, Damage) :-
+    Damage is Power + (ATK // 2).
+
+% Dummy apply_effect untuk pengujian
+apply_effect(_, _, _) :- true.
+
+% Dummy skillPokemon untuk pengujian
+skillPokemon(scratch, normal, 20, none).
+skillPokemon(ember, fire, 25, none).
