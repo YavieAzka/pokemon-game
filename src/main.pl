@@ -20,7 +20,7 @@ main :-
     handle_menu(O).
 
 handle_menu(1) :-
-    start_game.
+    moveStart.
 handle_menu(2) :-
     write('Bye!'), nl.
 handle_menu(_) :-

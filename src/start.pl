@@ -9,8 +9,7 @@ start_game :-
     write('3. pidgey'), nl,
     pilih_starter(Poke1, Poke2),
     asserta(party([Poke1, Poke2])),
-    init_inventory,
-    moveStart.  % inisialisasi map, peta, dll
+    init_inventory.
 
 % Mapping angka ke nama pokemon
 starter_by_choice(1, charmander).
