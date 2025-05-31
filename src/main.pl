@@ -6,6 +6,7 @@ main :-
     consult('inventory.pl'),
     consult('pokechoice.pl'),
     consult('skill.pl'),
+    consult('boss.pl'),
     consult('battle.pl'),
     write('               ______ _____ _   __ ________  ________ _   _'), nl,
     write('               | ___ \\  _  | | / /|  ___|  \\/  |  _  | \\ | |'), nl,
