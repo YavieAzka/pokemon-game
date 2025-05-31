@@ -73,6 +73,7 @@ battle_loop(PlayerPokemon, OpponentPokemon) :-
     ;   \+ isAlive(OpponentPokemon) ->  
         write(OpponentPokemon), write(' has fainted! You win!'), nl
     ;   % If both Pokémon are alive, continue the battle
+        show_pokemon_stats(PlayerPokemon, OpponentPokemon),
         write('Your turn! Choose an action:'), nl,
         write('1. Attack'), nl,
         write('2. Defend'), nl,
@@ -154,3 +155,15 @@ apply_effect(_, _, _) :- true.
 % Dummy skillPokemon untuk pengujian
 skillPokemon(scratch, normal, 20, none).
 skillPokemon(ember, fire, 25, none).
+
+show_pokemon_stats(PlayerPokemon, OpponentPokemon) :-
+    player_pokemon(PlayerPokemon, _, PlayerCurrentHP, MaxHP, ATK, DEF),
+    player_pokemon(OpponentPokemon, _, OpponentCurrentHP, _, _, _),
+    write('--- Current Stats ---'), nl,
+    write('Player Pokemon: '), write(PlayerPokemon), nl,
+    write('HP: '), write(PlayerCurrentHP), write('/'), write(MaxHP), nl,
+    write('ATK: '), write(ATK), nl,
+    write('DEF: '), write(DEF), nl,
+    write('Opponent Pokemon: '), write(OpponentPokemon), nl,
+    write('HP: '), write(OpponentCurrentHP), nl,
+    nl.

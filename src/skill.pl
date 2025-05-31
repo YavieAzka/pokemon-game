@@ -21,6 +21,12 @@ skillPokemon(rock_throw, rock, 50, no_effect).
 skillPokemon(rest, normal, 0, heal_sleep_effect).
 skillPokemon(ice_shard, ice, 40, first_strike_effect).
 
+% ====================================
+% FINAL BOSS ADDITION: SKILL POKEMON
+% ====================================
+skillPokemon(psychic_blast, psychic, 25, confuse_effect).
+skillPokemon(mind_shock, psychic, 20, area_damage_effect).
+
 % ==========================
 % EFEK DARI SKILL
 % ==========================
@@ -33,6 +39,12 @@ effectType(heal_sleep_effect, heal).
 effectType(first_strike_effect, first_strike).
 effectType(no_effect, none).
 
+% ====================================
+% FINAL BOSS ADDITION: EFEK DARI SKILL
+% ====================================
+effectType(confuse_effect, confuse).
+effectType(area_damage_effect, area_damage).
+
 % ==========================
 % DETAIL EFEK
 % ==========================
@@ -43,6 +55,11 @@ effectDetail(debuff_atk_effect, debuff_data(atk, 0.1, -3)).
 effectDetail(paralyze_effect, paralyze_data(0.1, 0.2)).     
 effectDetail(heal_sleep_effect, heal_data(0.4, 1)).       
 
+% ====================================
+% FINAL BOSS ADDITION: DETAIL EFEK
+% ====================================
+effectDetail(confuse_effect, confuse_data(0.2, 1)).   
+effectDetail(area_damage_effect, area_damage_data(2)).  
 
 % ==========================
 % MODIFIER ANTAR TIPE
@@ -106,23 +123,27 @@ evalEffect(Skill, OutputEff):-
 
 % applyEff akan mengaplikasikan efek ke target berdasarkan probabilitas
 applyEff(burn_data(Chance, Dmg, Dur), burn, Applied) :-
+    \+ is_status_immune(Target),
     isSuceed(Chance),
     active_pokemon(enemy, Target),
     assertz(status_effect(Target, burn(Dmg, Dur))),
     Applied = burn_applied.
 
 applyEff(dot_data(Dmg, Dur), dot, Applied) :-
+    \+ is_status_immune(Target),
     active_pokemon(enemy, Target),
     assertz(status_effect(Target, dot(Dmg, Dur))),
     Applied = dot_applied.
 
 applyEff(debuff_data(Stat, Chance, Delta), debuff, Applied) :-
+    \+ is_status_immune(Target),
     isSuceed(Chance),
     active_pokemon(enemy, Target),
     assertz(status_effect(Target, debuff(Stat, Delta))),
     Applied = debuff_applied.
 
 applyEff(paralyze_data(Chance, FailChance), paralyze, Applied) :-
+    \+ is_status_immune(Target),
     isSuceed(Chance),
     active_pokemon(enemy, Target),
     assertz(status_effect(Target, paralyze(FailChance))),
@@ -133,16 +154,25 @@ applyEff(heal_data(Percent, Turns), heal, Applied) :-
     assertz(status_effect(Self, heal_sleep(Percent, Turns))),
     Applied = heal_applied.
 
-
-
-
-
-
-
 % Menghasilkan true jika angka acak <= Chance
 isSuceed(Chance) :-
     random(0.0, 1.0, R),
     R =< Chance.
+
+% ====================================
+% FINAL BOSS ADDITION: APPLY EFF
+% ====================================
+
+applyEff(confuse_data(Chance, Turns), confuse, Applied) :-
+    active_pokemon(enemy, Target),
+    \+ is_status_immune(Target),  
+    isSuceed(Chance),
+    assertz(status_effect(Target, confuse(Turns))),
+    Applied = confuse_applied.
+
+applyEff(area_damage_data(Cooldown), area_damage, Applied) :-
+    active_pokemon(enemy, Target),  
+    Applied = area_damage_queued.  
 
 % ==========================
 % GET/SET HP
@@ -153,3 +183,7 @@ set_current_hp(Pokemon, NewHP) :-
     retractall(current_hp(Pokemon, _)),
     assertz(current_hp(Pokemon, NewHP)).
 
+% ====================================
+% FINAL BOSS ADDITION: MEWTWO IMMUNITY
+% ====================================
+is_status_immune(mewtwo).  

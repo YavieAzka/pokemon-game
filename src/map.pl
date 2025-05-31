@@ -114,7 +114,7 @@ random_select(Element, List) :-
 
 % Memilih Pokémon secara acak berdasarkan rarity
 select_pokemon_by_rarity(Rarity, Name) :-
-    findall(Name, pokemon(Name, Rarity, _, _, _, _, _, _, _, _, _), PokemonList),
+    findall(Name, (pokemon(Name, Rarity, _, _, _, _, _, _, _, _, _), Name \== mewtwo), PokemonList). 
     PokemonList \= [],
     random_select(Name, PokemonList).
 
@@ -397,8 +397,8 @@ read_input(Input) :-
 game_loop :-
     moves_left(M),
     (M = 0 ->
-        write('Langkah yang tersisa sudah habis! Permainan selesai.'), nl,
-        showMap
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
+        start_boss_battle
     ;
         read_input(Input),
         ((Input = i ; Input = 'I') ->

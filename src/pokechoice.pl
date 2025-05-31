@@ -3,7 +3,7 @@
 
 
 % ==================
-% FAKTA: pokemon(Name, Rarity, Type, Level, EXP HP, ATK, DEF, Skill1, Skill2, EvolvedForm)
+% FAKTA: pokemon(Name, Rarity, Type, Level, EXP, HP, ATK, DEF, Skill1, Skill2, EvolvedForm)
 % ==================
 
 pokemon(charmander, common, fire, 5, 0, 35, 15, 10, scratch, ember, charmeleon).
@@ -15,6 +15,13 @@ pokemon(pikachu, rare, electric, 5, 0, 30, 16, 10, shock, quick_attack, none).
 pokemon(geodude, rare, rock, 5, 0, 30, 20, 25, tackle, rock_throw, none).
 pokemon(snorlax, epic, normal, 5, 0, 70, 30, 20, tackle, rest, none).
 pokemon(articuno, legendary, ice, 5, 0, 60, 28, 35, gust, ice_shard, none).
+
+% ====================================
+% FINAL BOSS ADDITION: FAKTA POKEMON
+% ====================================
+
+% Define Mewtwo as boss Pokemon
+pokemon(mewtwo, legendary, psychic, 20, 0, 250, 300, 250, psychic_blast, mind_shock, none).
 
 % ==================
 % FAKTA: baseExpRarity(Rarity, BaseExpRarity)
