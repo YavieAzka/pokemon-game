@@ -165,27 +165,46 @@ symbol(player, 'P').
 symbol(empty, '-').
 
 % Cetak baris peta
-print_row(8, _) :- nl, !.
-print_row(X, Y) :-
-    (player_pos(X, Y) -> symbol(player, Sym);
-     tile(X, Y, T) -> symbol(T, Sym);
-     symbol(empty, Sym)),
-    write(Sym), write(' '),
-    X1 is X + 1,
-    print_row(X1, Y).
+% Helper to print the horizontal border lines of the table
+print_horizontal_line_big :-
+    write('+-----+-----+-----+-----+-----+-----+-----+-----+'), nl.
 
-% Cetak seluruh peta
-print_map(8) :- !.
-print_map(Y) :-
-    print_row(0, Y),        
+% Print one line of a multi-line map cell (either top padding, symbol line, or bottom padding)
+% LineType can be: empty_line_above, symbol_line, empty_line_below
+print_cell_line(8, _, _) :- % End of a map row cells
+    write('|'), nl, !.
+print_cell_line(X, Y, LineType) :-
+    write('|'), % Left border of a cell
+    (   LineType == symbol_line -> % If this is the line where the symbol should appear
+        (   player_pos(X, Y) -> symbol(player, Sym)                 % Priority 1: Player 'P'
+        ;   tile(X, Y, grass) -> symbol(grass, Sym)                  % Priority 2: Grass '#', hides anything underneath [cite: 38]
+        ;   pokemon_location(_, common, X, Y, _),                   % Priority 3: Common Pokemon 'C'
+            \+ tile(X, Y, grass) -> symbol(common, Sym)              %              only if not on a grass tile [cite: 40]
+        ;   symbol(empty, Sym)                                       % Priority 4: Empty '-' or other
+        ),
+        format('  ~w  ', [Sym]) % Formats the symbol centered within 5 spaces (e.g., "  P  ")
+    ;   % For empty_line_above or empty_line_below
+        write('     ')         % Print 5 spaces for padding lines within the cell
+    ),
+    X1 is X + 1,
+    print_cell_line(X1, Y, LineType).
+
+% Prints the entire map with bigger, bordered cells
+print_map_big_blocks(8) :- % After the last row (row 7) has been processed
+    print_horizontal_line_big, !.
+print_map_big_blocks(Y) :-
+    print_horizontal_line_big,
+    print_cell_line(0, Y, empty_line_above), % Top padding line for the current map row
+    print_cell_line(0, Y, symbol_line),      % Line with the actual symbols for the current map row
+    print_cell_line(0, Y, empty_line_below), % Bottom padding line for the current map row
     Y1 is Y + 1,
-    print_map(Y1).
+    print_map_big_blocks(Y1).
 
 % Tampilkan peta
 showMap :-
-    moves_left(T), 
+    moves_left(T),
     write('Move left: '), write(T), nl, nl,
-    print_map(0).
+    print_map_big_blocks(0). % Starts printing the map from row 0
 
 % Tampilkan lokasi Pokémon untuk debugging
 show_pokemon_locations :-
