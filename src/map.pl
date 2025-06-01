@@ -1,23 +1,39 @@
 :- dynamic(tile/3).  
 :- dynamic(player_pos/2).
 :- dynamic(moves_left/1).
-:- dynamic(pokemon_location/5). % Name, Rarity, X, Y, Level
-:- dynamic(inventory/3). % pokeball, kosong/terisi, PokemonID
-:- dynamic(player_pokemon/6). % Name, Level, CurrentHP, MaxHP, ATK, DEF
+:- dynamic(pokemon_location/5).
+:- dynamic(inventory/3).
+:- dynamic(player_pokemon/6).
+:- dynamic(heal_count/1).
 
-% Inisialisasi jumlah move
+% Initialize heal count
+init_heal_count :-
+    retractall(heal_count(_)),
+    assertz(heal_count(2)).
+
+% Initialize moves
 init_moves :-
     retractall(moves_left(_)),
     assertz(moves_left(20)).
 
-% Inisialisasi posisi pemain
+% Initialize player position
 init_player :-
     random(0, 8, X),
     random(0, 8, Y),
     retractall(player_pos(_, _)),
     assertz(player_pos(X, Y)).
 
-% Inisialisasi Pokémon pemain berdasarkan party
+% Initialize Pokémon Center
+init_pokecenter :-
+    random(0, 8, X),
+    random(0, 8, Y),
+    isTileEmpty(X, Y),
+    assertz(tile(X, Y, pokecenter)),
+    !.
+init_pokecenter :-
+    init_pokecenter.
+
+% Initialize players Pokemon based on party
 init_player_pokemon :-
     retractall(player_pokemon(_, _, _, _, _, _)),
     party(PokemonList),
@@ -35,23 +51,23 @@ init_pokemon_from_list([Name|Rest]) :-
     assertz(player_pokemon(Name, 5, MaxHP, MaxHP, ATK, DEF)),
     init_pokemon_from_list(Rest).
 
-% Cek apakah petak kosong (tidak ada tile atau pemain)
+% Check if tile is empty
 isTileEmpty(X, Y) :-
     \+ tile(X, Y, _),
     \+ player_pos(X, Y).
 
-% Cek apakah petak adalah rumput dan belum ditempati Pokémon
+% Check if tile is grass and empty
 is_grass_empty(X, Y) :-
     tile(X, Y, grass),
     \+ pokemon_location(_, _, X, Y, _).
 
-% Cek apakah petak valid untuk Pokémon common (kosong atau rumput, belum ditempati)
+% Check if tile is valid for common Pokémon
 is_valid_for_common(X, Y) :-
     (tile(X, Y, grass); \+ tile(X, Y, _)),
     \+ player_pos(X, Y),
     \+ pokemon_location(_, _, X, Y, _).
 
-% Inisialisasi rumput dengan batas percobaan
+% Initialize grass tiles
 init_grass(0, _) :- !.
 init_grass(N, Tries) :-
     Tries > 0,
@@ -70,7 +86,7 @@ init_grass(_, 0) :-
     write('Error: Gagal menempatkan rumput, tidak cukup petak kosong!'), nl,
     fail.
 
-% Inisialisasi Pokémon common dengan batas percobaan
+% Initialize common Pokémon
 init_common(0, _) :- !.
 init_common(N, Tries) :-
     Tries > 0,
@@ -92,35 +108,35 @@ init_common(_, 0) :-
     write('Error: Gagal menempatkan Pokemon common, tidak cukup petak kosong atau rumput!'), nl,
     fail.
 
-% Menghitung panjang daftar
+% List length
 length_list([], 0).
 length_list([_|T], N) :-
     length_list(T, N1),
     N is N1 + 1.
 
-% Mengambil elemen ke-N dari daftar (0-based indexing)
+% Get nth element (0-based)
 get_nth(0, [H|_], H) :- !.
 get_nth(N, [_|T], E) :-
     N > 0,
     N1 is N - 1,
     get_nth(N1, T, E).
 
-% Memilih elemen acak dari daftar
+% Randomly select from list
 random_select(Element, List) :-
     length_list(List, Len),
     Len > 0,
     random(0, Len, Index),
     get_nth(Index, List, Element).
 
-% Memilih Pokémon secara acak berdasarkan rarity
+% Select Pokémon by rarity
 select_pokemon_by_rarity(Rarity, Name) :-
-    findall(PkmnName, % Using PkmnName for clarity within findall
+    findall(PkmnName,
             (pokemon(PkmnName, Rarity, _, _, _, _, _, _, _, _, _), PkmnName \== mewtwo),
             PokemonList),
     PokemonList \= [],
     random_select(Name, PokemonList).
 
-% Inisialisasi Pokémon dengan rarity tertentu di petak rumput dengan batas percobaan
+% Initialize Pokémon with rarity
 init_pokemon_rarity(0, _, _) :- !.
 init_pokemon_rarity(N, Rarity, Tries) :-
     Tries > 0,
@@ -141,21 +157,22 @@ init_pokemon_rarity(_, _, 0) :-
     write('Error: Gagal menempatkan Pokemon, tidak cukup petak rumput kosong!'), nl,
     fail.
 
-% Inisialisasi semua Pokémon dengan rarity di atas common
+% Initialize all Pokémon
 init_pokemon :-
     init_pokemon_rarity(1, legendary, 100),
     init_pokemon_rarity(3, epic, 100),
     init_pokemon_rarity(5, rare, 100).
 
+% Show party stats
 show_party_stats :-
     nl, write('--- Statistik Party Pokemon ---'), nl,
-    (   party(PartyList), PartyList \= [] -> % Check if party/1 fact exists and is not empty
+    (   party(PartyList), PartyList \= [] ->
         display_stats_for_each_pokemon_in_list(PartyList)
     ;   write('Party Anda kosong.'), nl
     ),
     write('-----------------------------'), nl, nl.
 
-display_stats_for_each_pokemon_in_list([]). % Base case: No more Pokemon in the list
+display_stats_for_each_pokemon_in_list([]).
 display_stats_for_each_pokemon_in_list([PokemonName|Rest]) :-
     (   player_pokemon(PokemonName, Level, CurrentHP, MaxHP, ATK, DEF) ->
         format('~n ~w (Level ~w):~n', [PokemonName, Level]),
@@ -167,7 +184,7 @@ display_stats_for_each_pokemon_in_list([PokemonName|Rest]) :-
     ),
     display_stats_for_each_pokemon_in_list(Rest).
 
-% Inisialisasi peta
+% Initialize map
 init_map :-
     randomize,
     retractall(tile(_, _, _)),
@@ -178,57 +195,56 @@ init_map :-
     init_player_pokemon,
     init_grass(32, 1000),
     init_common(10, 1000),
-    init_pokemon.
+    init_pokemon,
+    init_pokecenter,
+    init_heal_count.
 
-% Simbol untuk peta
+% Symbols for map
 symbol(grass, '#').
 symbol(common, 'C').
 symbol(player, 'P').
+symbol(pokecenter, 'H').
 symbol(empty, '-').
 
-% Cetak baris peta
-% Helper to print the horizontal border lines of the table
+% Print map
 print_horizontal_line_big :-
     write('+-----+-----+-----+-----+-----+-----+-----+-----+'), nl.
 
-% Print one line of a multi-line map cell (either top padding, symbol line, or bottom padding)
-% LineType can be: empty_line_above, symbol_line, empty_line_below
-print_cell_line(8, _, _) :- % End of a map row cells
+print_cell_line(8, _, _) :-
     write('|'), nl, !.
 print_cell_line(X, Y, LineType) :-
-    write('|'), % Left border of a cell
-    (   LineType == symbol_line -> % If this is the line where the symbol should appear
-        (   player_pos(X, Y) -> symbol(player, Sym)                 % Priority 1: Player 'P'
-        ;   tile(X, Y, grass) -> symbol(grass, Sym)                  % Priority 2: Grass '#', hides anything underneath [cite: 38]
-        ;   pokemon_location(_, common, X, Y, _),                   % Priority 3: Common Pokemon 'C'
-            \+ tile(X, Y, grass) -> symbol(common, Sym)              %              only if not on a grass tile [cite: 40]
-        ;   symbol(empty, Sym)                                       % Priority 4: Empty '-' or other
+    write('|'),
+    (   LineType == symbol_line ->
+        (   player_pos(X, Y) -> symbol(player, Sym)
+        ;   tile(X, Y, pokecenter) -> symbol(pokecenter, Sym)
+        ;   tile(X, Y, grass) -> symbol(grass, Sym)
+        ;   pokemon_location(_, common, X, Y, _),
+            \+ tile(X, Y, grass) -> symbol(common, Sym)
+        ;   symbol(empty, Sym)
         ),
-        format('  ~w  ', [Sym]) % Formats the symbol centered within 5 spaces (e.g., "  P  ")
-    ;   % For empty_line_above or empty_line_below
-        write('     ')         % Print 5 spaces for padding lines within the cell
+        format('  ~w  ', [Sym])
+    ;   write('     ')
     ),
     X1 is X + 1,
     print_cell_line(X1, Y, LineType).
 
-% Prints the entire map with bigger, bordered cells
-print_map_big_blocks(8) :- % After the last row (row 7) has been processed
+print_map_big_blocks(8) :-
     print_horizontal_line_big, !.
 print_map_big_blocks(Y) :-
     print_horizontal_line_big,
-    print_cell_line(0, Y, empty_line_above), % Top padding line for the current map row
-    print_cell_line(0, Y, symbol_line),      % Line with the actual symbols for the current map row
-    print_cell_line(0, Y, empty_line_below), % Bottom padding line for the current map row
+    print_cell_line(0, Y, empty_line_above),
+    print_cell_line(0, Y, symbol_line),
+    print_cell_line(0, Y, empty_line_below),
     Y1 is Y + 1,
     print_map_big_blocks(Y1).
 
-% Tampilkan peta
+% Show map
 showMap :-
     moves_left(T),
     write('Move left: '), write(T), nl, nl,
-    print_map_big_blocks(0). % Starts printing the map from row 0
+    print_map_big_blocks(0).
 
-% Tampilkan lokasi Pokémon untuk debugging
+% Show Pokémon locations for debugging
 show_pokemon_locations :-
     pokemon_location(Name, Rarity, X, Y, Level),
     write('Pokemon: '), write(Name), write(', Rarity: '), write(Rarity),
@@ -236,7 +252,43 @@ show_pokemon_locations :-
     fail.
 show_pokemon_locations.
 
-% Validasi dan proses pergerakan
+% Heal all Pokémon
+heal :-
+    player_pos(X, Y),
+    tile(X, Y, pokecenter),
+    heal_count(Count),
+    Count > 0,
+    findall([Name, Level, _, MaxHP, ATK, DEF],
+            player_pokemon(Name, Level, _, MaxHP, ATK, DEF),
+            PokemonList),
+    heal_all_pokemon(PokemonList),
+    NewCount is Count - 1,
+    retract(heal_count(Count)),
+    assertz(heal_count(NewCount)),
+    write('Seluruh Pokémon dalam deck telah dipulihkan!'), nl,
+    write('Heal tersisa: '), write(NewCount), nl,
+    moves_left(T),
+    write('Turn tersisa: '), write(T), nl,
+    !.
+heal :-
+    player_pos(X, Y),
+    \+ tile(X, Y, pokecenter),
+    write('Kamu tidak berada di PokéCenter! Cari petak dengan simbol H.'), nl,
+    fail.
+heal :-
+    heal_count(Count),
+    Count =< 0,
+    write('Kamu sudah menggunakan semua kesempatan heal!'), nl,
+    fail.
+
+% Helper to heal all Pokémon
+heal_all_pokemon([]).
+heal_all_pokemon([[Name, Level, _, MaxHP, ATK, DEF]|Rest]) :-
+    retract(player_pokemon(Name, Level, _, MaxHP, ATK, DEF)),
+    assertz(player_pokemon(Name, Level, MaxHP, MaxHP, ATK, DEF)),
+    heal_all_pokemon(Rest).
+
+% Validate and process movement
 move(w, Status) :-
     moves_left(M), M > 0,
     player_pos(X, Y),
@@ -277,7 +329,7 @@ move(s, Status) :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     Y1 is Y + 1,
-    (   Y1 < 8 -> % Map size 0-7
+    (   Y1 < 8 ->
         retract(player_pos(X, Y)),
         assertz(player_pos(X, Y1)),
         M1 is M - 1,
@@ -295,7 +347,7 @@ move(d, Status) :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     X1 is X + 1,
-    (   X1 < 8 -> % Map size 0-7
+    (   X1 < 8 ->
         retract(player_pos(X, Y)),
         assertz(player_pos(X1, Y)),
         M1 is M - 1,
@@ -309,7 +361,7 @@ move(d, Status) :-
         Status = no_battle
     ).
 
-% Menangkap Pokémon
+% Catch Pokémon
 catch_pokemon(Name, Rarity) :-
     (Rarity = common -> BaseRate is 40;
      Rarity = rare -> BaseRate is 30;
@@ -333,7 +385,7 @@ catch_pokemon(Name, Rarity) :-
         start_battle(PlayerPokemon, Name)
     ).
 
-% Memilih Pokémon pemain untuk bertarung
+% Select playes Pokemon for battle
 select_player_pokemon(PlayerPokemon) :-
     party(PokemonList),
     (PokemonList \= [] ->
@@ -346,7 +398,7 @@ select_player_pokemon(PlayerPokemon) :-
         fail
     ).
 
-% Interaksi dengan Pokémon
+% Interact with Pokémon
 interact(Name, Rarity, Status) :-
     write('Pilih opsi (1 untuk Bertarung, 2 untuk Tangkap, 3 untuk Kabur): '), read(Choice), nl,
     (Choice = 1 ->
@@ -364,25 +416,27 @@ interact(Name, Rarity, Status) :-
         interact(Name, Rarity, Status)
     ).
 
-% Memulihkan 20% HP semua Pokémon
-% Memulihkan HP semua Pokémon pemain setelah bergerak
+% Heal 20% HP of all Pokémon
 heal_player_pokemon_on_move :-
     player_pokemon(Name, Level, CurrentHP, MaxHP, ATK, DEF), 
-    HealAmount is round(MaxHP * 0.20), % Calculate 20% of Max HP, ensure integer
+    HealAmount is round(MaxHP * 0.20),
     NewHP_Uncapped is CurrentHP + HealAmount,
-    NewHP is min(MaxHP, NewHP_Uncapped), % Cap HP at MaxHP
-    (   CurrentHP \= NewHP -> % Only update if HP actually changes
+    NewHP is min(MaxHP, NewHP_Uncapped),
+    (   CurrentHP \= NewHP ->
         retract(player_pokemon(Name, Level, CurrentHP, MaxHP, ATK, DEF)),
         assertz(player_pokemon(Name, Level, NewHP, MaxHP, ATK, DEF))
-    ;   true % No change in HP for this Pokemon
+    ;   true
     ),
-    fail. % Fail to backtrack and process the next player_pokemon fact
-heal_player_pokemon_on_move :- % This clause is reached after all player_pokemon have been processed
+    fail.
+heal_player_pokemon_on_move :-
     write('HP Pokemon pemain telah dipulihkan hingga 20% dari Max HP masing-masing.'), nl.
 
-% Cek petak yang dimasuki pemain
+% Check tile
 check_tile(X, Y, Status) :-
-    (tile(X, Y, grass) ->
+    (tile(X, Y, pokecenter) ->
+        write('Kamu berada di PokéCenter! Gunakan perintah "heal" untuk memulihkan semua Pokémon.'), nl,
+        Status = no_battle
+    ; tile(X, Y, grass) ->
         (pokemon_location(Name, Rarity, X, Y, Level) ->
             write('Kamu memasuki semak-semak!'), nl,
             write('Kamu menemukan '), write(Name), write(' dengan rarity '), write(Rarity), write('! Pilih opsi:'), nl,
@@ -407,7 +461,7 @@ check_tile(X, Y, Status) :-
         )
     ).
 
-% Validasi input pengguna
+% Validate user input
 valid_input(w).
 valid_input(a).
 valid_input(s).
@@ -415,14 +469,14 @@ valid_input(d).
 valid_input(i).
 valid_input('I').
 valid_input('stats').
+valid_input('heal').
 
-% Membaca input pengguna
+% Read user input
 read_input(Input) :-
-    write('Masukkan arah (W/A/S/D), I (inventaris), atau STATS (lihat party): '), % Updated
+    write('Masukkan arah (W/A/S/D), I (inventaris), STATS (lihat party), atau HEAL (pulihkan di PokéCenter): '),
     read(Input).
 
-% Loop utama permainan
-% Loop utama permainan - REVISED for robust command handling
+% Game loop
 game_loop :-
     moves_left(M),
     (M = 0 ->
@@ -438,20 +492,28 @@ game_loop :-
             show_party_stats,
             showMap,
             game_loop
+        ; Input == 'heal' ->
+            (heal ->
+                showMap,
+                game_loop
+            ;
+                game_loop
+            )
         ; valid_input(Input) ->
             move(Input, Status),
             (Status = no_battle -> showMap; true),
             game_loop
         ;
-            write('Input salah! Harap masukkan W, A, S, D, atau I.'), nl,
+            write('Input salah! Harap masukkan W, A, S, D, I, STATS, atau HEAL.'), nl,
             showMap,
             game_loop
         )
     ).
-% Mulai permainan
+
+% Start game
 moveStart :-
     start_game,
     init_map,
-    write('Permainan dimulai! Gunakan W (atas), A (kiri), S (bawah), D (kanan), atau I (lihat inventaris).'), nl,
+    write('Permainan dimulai! Gunakan W (atas), A (kiri), S (bawah), D (kanan), I (lihat inventaris), STATS (lihat party), atau HEAL (di PokéCenter).'), nl,
     showMap,
     game_loop.
