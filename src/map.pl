@@ -6,8 +6,8 @@
 :- dynamic(player_pokemon/6). % Name, Level, CurrentHP, MaxHP, ATK, DEF
 
 % Inisialisasi jumlah move
-init_moves :- 
-    retractall(moves_left(_)), 
+init_moves :-
+    retractall(moves_left(_)),
     assertz(moves_left(20)).
 
 % Inisialisasi posisi pemain
@@ -57,7 +57,7 @@ init_grass(N, Tries) :-
     Tries > 0,
     random(0, 8, X),
     random(0, 8, Y),
-    isTileEmpty(X, Y),  
+    isTileEmpty(X, Y),
     assertz(tile(X, Y, grass)),
     N1 is N - 1,
     Tries1 is Tries - 1,
@@ -66,7 +66,7 @@ init_grass(N, Tries) :-
     Tries > 0,
     Tries1 is Tries - 1,
     init_grass(N, Tries1).
-init_grass(_, 0) :- 
+init_grass(_, 0) :-
     write('Error: Gagal menempatkan rumput, tidak cukup petak kosong!'), nl,
     fail.
 
@@ -88,7 +88,7 @@ init_common(N, Tries) :-
     Tries > 0,
     Tries1 is Tries - 1,
     init_common(N, Tries1).
-init_common(_, 0) :- 
+init_common(_, 0) :-
     write('Error: Gagal menempatkan Pokemon common, tidak cukup petak kosong atau rumput!'), nl,
     fail.
 
@@ -114,7 +114,9 @@ random_select(Element, List) :-
 
 % Memilih Pokémon secara acak berdasarkan rarity
 select_pokemon_by_rarity(Rarity, Name) :-
-    findall(Name, (pokemon(Name, Rarity, _, _, _, _, _, _, _, _, _), Name \== mewtwo), PokemonList). 
+    findall(PkmnName, % Using PkmnName for clarity within findall
+            (pokemon(PkmnName, Rarity, _, _, _, _, _, _, _, _, _), PkmnName \== mewtwo),
+            PokemonList),
     PokemonList \= [],
     random_select(Name, PokemonList).
 
@@ -135,7 +137,7 @@ init_pokemon_rarity(N, Rarity, Tries) :-
     Tries > 0,
     Tries1 is Tries - 1,
     init_pokemon_rarity(N, Rarity, Tries1).
-init_pokemon_rarity(_, _, 0) :- 
+init_pokemon_rarity(_, _, 0) :-
     write('Error: Gagal menempatkan Pokemon, tidak cukup petak rumput kosong!'), nl,
     fail.
 
@@ -144,6 +146,26 @@ init_pokemon :-
     init_pokemon_rarity(1, legendary, 100),
     init_pokemon_rarity(3, epic, 100),
     init_pokemon_rarity(5, rare, 100).
+
+show_party_stats :-
+    nl, write('--- Statistik Party Pokemon ---'), nl,
+    (   party(PartyList), PartyList \= [] -> % Check if party/1 fact exists and is not empty
+        display_stats_for_each_pokemon_in_list(PartyList)
+    ;   write('Party Anda kosong.'), nl
+    ),
+    write('-----------------------------'), nl, nl.
+
+display_stats_for_each_pokemon_in_list([]). % Base case: No more Pokemon in the list
+display_stats_for_each_pokemon_in_list([PokemonName|Rest]) :-
+    (   player_pokemon(PokemonName, Level, CurrentHP, MaxHP, ATK, DEF) ->
+        format('~n ~w (Level ~w):~n', [PokemonName, Level]),
+        format('   HP : ~w/~w~n', [CurrentHP, MaxHP]),
+        format('   ATK: ~w~n', [ATK]),
+        format('   DEF: ~w~n', [DEF])
+    ;   
+        format('~n ~w: Stats tidak ditemukan dalam data pemain.~n', [PokemonName])
+    ),
+    display_stats_for_each_pokemon_in_list(Rest).
 
 % Inisialisasi peta
 init_map :-
@@ -209,7 +231,7 @@ showMap :-
 % Tampilkan lokasi Pokémon untuk debugging
 show_pokemon_locations :-
     pokemon_location(Name, Rarity, X, Y, Level),
-    write('Pokemon: '), write(Name), write(', Rarity: '), write(Rarity), 
+    write('Pokemon: '), write(Name), write(', Rarity: '), write(Rarity),
     write(', Location: ('), write(X), write(', '), write(Y), write('), Level: '), write(Level), nl,
     fail.
 show_pokemon_locations.
@@ -219,14 +241,14 @@ move(w, Status) :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     Y1 is Y - 1,
-    (Y1 >= 0 ->
+    (   Y1 >= 0 ->
         retract(player_pos(X, Y)),
         assertz(player_pos(X, Y1)),
         M1 is M - 1,
         retract(moves_left(M)),
         assertz(moves_left(M1)),
-        write('Bergerak ke atas'), nl,
-        write('Move left: '), write(M1), nl,
+        write('Bergerak ke atas.'), nl,
+        heal_player_pokemon_on_move,       
         check_tile(X, Y1, Status)
     ;
         write('Gagal bergerak ke atas! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
@@ -237,14 +259,14 @@ move(a, Status) :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     X1 is X - 1,
-    (X1 >= 0 ->
+    (   X1 >= 0 ->
         retract(player_pos(X, Y)),
         assertz(player_pos(X1, Y)),
         M1 is M - 1,
         retract(moves_left(M)),
         assertz(moves_left(M1)),
-        write('Bergerak ke kiri'), nl,
-        write('Move left: '), write(M1), nl,
+        write('Bergerak ke kiri.'), nl,
+        heal_player_pokemon_on_move,       
         check_tile(X1, Y, Status)
     ;
         write('Gagal bergerak ke kiri! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
@@ -255,14 +277,14 @@ move(s, Status) :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     Y1 is Y + 1,
-    (Y1 < 8 ->
+    (   Y1 < 8 -> % Map size 0-7
         retract(player_pos(X, Y)),
         assertz(player_pos(X, Y1)),
         M1 is M - 1,
         retract(moves_left(M)),
         assertz(moves_left(M1)),
-        write('Bergerak ke bawah'), nl,
-        write('Move left: '), write(M1), nl,
+        write('Bergerak ke bawah.'), nl,
+        heal_player_pokemon_on_move,       
         check_tile(X, Y1, Status)
     ;
         write('Gagal bergerak ke bawah! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
@@ -273,14 +295,14 @@ move(d, Status) :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     X1 is X + 1,
-    (X1 < 8 ->
+    (   X1 < 8 -> % Map size 0-7
         retract(player_pos(X, Y)),
         assertz(player_pos(X1, Y)),
         M1 is M - 1,
         retract(moves_left(M)),
         assertz(moves_left(M1)),
-        write('Bergerak ke kanan'), nl,
-        write('Move left: '), write(M1), nl,
+        write('Bergerak ke kanan.'), nl,
+        heal_player_pokemon_on_move,       
         check_tile(X1, Y, Status)
     ;
         write('Gagal bergerak ke kanan! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
@@ -343,14 +365,20 @@ interact(Name, Rarity, Status) :-
     ).
 
 % Memulihkan 20% HP semua Pokémon
-heal_pokemon :-
-    player_pokemon(Name, Level, CurrentHP, MaxHP, ATK, DEF),
-    NewHP is min(MaxHP, CurrentHP + (MaxHP * 0.2)),
-    retract(player_pokemon(Name, Level, CurrentHP, MaxHP, ATK, DEF)),
-    assertz(player_pokemon(Name, Level, NewHP, MaxHP, ATK, DEF)),
-    fail.
-heal_pokemon :-
-    write('HP Pokemon dipulihkan sebanyak 20% dari total max HP masing-masing.'), nl.
+% Memulihkan HP semua Pokémon pemain setelah bergerak
+heal_player_pokemon_on_move :-
+    player_pokemon(Name, Level, CurrentHP, MaxHP, ATK, DEF), 
+    HealAmount is round(MaxHP * 0.20), % Calculate 20% of Max HP, ensure integer
+    NewHP_Uncapped is CurrentHP + HealAmount,
+    NewHP is min(MaxHP, NewHP_Uncapped), % Cap HP at MaxHP
+    (   CurrentHP \= NewHP -> % Only update if HP actually changes
+        retract(player_pokemon(Name, Level, CurrentHP, MaxHP, ATK, DEF)),
+        assertz(player_pokemon(Name, Level, NewHP, MaxHP, ATK, DEF))
+    ;   true % No change in HP for this Pokemon
+    ),
+    fail. % Fail to backtrack and process the next player_pokemon fact
+heal_player_pokemon_on_move :- % This clause is reached after all player_pokemon have been processed
+    write('HP Pokemon pemain telah dipulihkan hingga 20% dari Max HP masing-masing.'), nl.
 
 % Cek petak yang dimasuki pemain
 check_tile(X, Y, Status) :-
@@ -377,8 +405,7 @@ check_tile(X, Y, Status) :-
         ;
             Status = no_battle
         )
-    ),
-    heal_pokemon.
+    ).
 
 % Validasi input pengguna
 valid_input(w).
@@ -387,13 +414,15 @@ valid_input(s).
 valid_input(d).
 valid_input(i).
 valid_input('I').
+valid_input('stats').
 
 % Membaca input pengguna
 read_input(Input) :-
-    write('Masukkan arah (W/A/S/D) atau I (lihat inventaris): '),
+    write('Masukkan arah (W/A/S/D), I (inventaris), atau STATS (lihat party): '), % Updated
     read(Input).
 
 % Loop utama permainan
+% Loop utama permainan - REVISED for robust command handling
 game_loop :-
     moves_left(M),
     (M = 0 ->
@@ -405,8 +434,8 @@ game_loop :-
             showBag,
             showMap,
             game_loop
-        ; Input = ['EXIT'] ->
-            write('Perintah [EXIT] dinonaktifkan. Masukkan W, A, S, D, atau I.'), nl,
+        ; Input == 'stats' ->
+            show_party_stats,
             showMap,
             game_loop
         ; valid_input(Input) ->
@@ -419,7 +448,6 @@ game_loop :-
             game_loop
         )
     ).
-
 % Mulai permainan
 moveStart :-
     start_game,

@@ -1,3 +1,4 @@
+:- dynamic(party/1).
 /* start_game: setup awal permainan */
 start_game :-
     write('Masukkan nama pemain: '), read(Name),
