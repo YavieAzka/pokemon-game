@@ -133,10 +133,11 @@ add_pokemon_to_inventory(PokemonID) :-
 add_pokemon_to_inventory(_) :-
     write('Tas penuh atau tidak ada Pokeball kosong!'), nl, fail.
 
-% Switch Pokémon between party and inventory
+/* Switch Pokemon between party and inventory */
 setParty(IdxParty, IdxBag) :-
     party(PartyList),
     length(PartyList, PartyLen),
+    PartyLen >= 1, PartyLen =< 4, /* Party size between 1 and 4 */
     IdxParty >= 0, IdxParty < PartyLen,
     findall(PokemonID, inventory(pokeball, terisi, PokemonID), BagList),
     length(BagList, BagLen),
@@ -148,12 +149,21 @@ setParty(IdxParty, IdxBag) :-
     assertz(party(NewPartyList)),
     retract(inventory(pokeball, terisi, NewPokemon)),
     assertz(inventory(pokeball, terisi, OldPokemon)),
+    /* Update player_pokemon facts for consistency */
+    retractall(player_pokemon(OldPokemon, _, _, _, _, _)),
+    retractall(player_pokemon(NewPokemon, _, _, _, _, _)),
+    pokemon(NewPokemon, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
+    (   pokemon_location(NewPokemon, _, _, _, Level) ->
+        true
+    ;   Level = 5
+    ),
+    assertz(player_pokemon(NewPokemon, Level, MaxHP, MaxHP, ATK, DEF)),
     write('Pemain menukar '), write(OldPokemon), write(' di party dengan '), write(NewPokemon), write(' di bag.'), nl,
     write('Pokemon yang ada di party saat ini:'), nl,
     print_party(NewPartyList, 1),
     !.
 setParty(_, _) :-
-    write('Invalid index for party or bag!'), nl,
+    write('Invalid index for party or bag, or party size is not between 1 and 4!'), nl,
     fail.
 
 % Helper to replace nth element in list (0-based)

@@ -42,13 +42,11 @@ init_player_pokemon :-
 init_pokemon_from_list([]).
 init_pokemon_from_list([Name|Rest]) :-
     pokemon(Name, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
-    pokemon_location(Name, _, _, _, Level), !,
+    (   pokemon_location(Name, _, _, _, Level) ->
+        true
+    ;   Level = 5
+    ),
     assertz(player_pokemon(Name, Level, MaxHP, MaxHP, ATK, DEF)),
-    init_pokemon_from_list(Rest).
-init_pokemon_from_list([Name|Rest]) :-
-    pokemon(Name, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
-    \+ pokemon_location(Name, _, _, _, _),
-    assertz(player_pokemon(Name, 5, MaxHP, MaxHP, ATK, DEF)),
     init_pokemon_from_list(Rest).
 
 /* Check if tile is empty */
@@ -390,8 +388,7 @@ catch_pokemon(Name, Rarity) :-
         write('Kamu berhasil menangkap '), write(Name), write('!'), nl,
         pokemon(Name, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
         pokemon_location(Name, Rarity, X, Y, Level),
-        addPokemonInventory(Name),
-        assertz(player_pokemon(Name, Level, MaxHP, MaxHP, ATK, DEF)),
+        add_pokemon_to_inventory(Name),
         retract(pokemon_location(Name, Rarity, X, Y, _)),
         (tile(X, Y, common) -> retract(tile(X, Y, common)); true)
     ;
