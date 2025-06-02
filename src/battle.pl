@@ -71,7 +71,8 @@ battle_loop(PlayerPokemon, OpponentPokemon) :-
     (   \+ isAlive(PlayerPokemon) ->  
         write('Your '), write(PlayerPokemon), write(' has fainted! Battle lost!'), nl
     ;   \+ isAlive(OpponentPokemon) ->  
-        write(OpponentPokemon), write(' has fainted! You win!'), nl
+        write(OpponentPokemon), write(' has fainted! You win!'), nl,
+        add_pokemon_to_inventory(OpponentPokemon)
     ;   % If both Pokémon are alive, continue the battle
         show_pokemon_stats(PlayerPokemon, OpponentPokemon),
         write('Your turn! Choose an action:'), nl,
@@ -177,16 +178,6 @@ print_party([Pokemon|Rest], N) :-
     N1 is N + 1,
     print_party(Rest, N1).
 
-% Dummy calculate_damage untuk pengujian
-calculate_damage(Power, ATK, _, Damage) :-
-    Damage is Power + (ATK // 2).
-
-% Dummy apply_effect untuk pengujian
-apply_effect(_, _, _) :- true.
-
-% Dummy skillPokemon untuk pengujian
-skillPokemon(scratch, normal, 20, none).
-skillPokemon(ember, fire, 25, none).
 
 show_pokemon_stats(PlayerPokemon, OpponentPokemon) :-
     player_pokemon(PlayerPokemon, _, PlayerCurrentHP, MaxHP, ATK, DEF),
