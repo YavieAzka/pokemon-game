@@ -271,16 +271,19 @@ heal :-
     write('Heal tersisa: '), write(NewCount), nl,
     moves_left(T),
     write('Turn tersisa: '), write(T), nl,
+    showMap,
     !.
 heal :-
     player_pos(X, Y),
     \+ tile(X, Y, pokecenter),
     write('Kamu tidak berada di PokéCenter! Cari petak dengan simbol H.'), nl,
+    showMap,
     fail.
 heal :-
     heal_count(Count),
     Count =< 0,
     write('Kamu sudah menggunakan semua kesempatan heal!'), nl,
+    showMap,
     fail.
 
 /* Helper to heal all party Pokémon */
@@ -303,7 +306,7 @@ heal_bag_pokemon([Name|Rest]) :-
     heal_bag_pokemon(Rest).
 
 /* Validate and process movement */
-move(w, Status) :-
+moveUp :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     Y1 is Y - 1,
@@ -315,13 +318,13 @@ move(w, Status) :-
         assertz(moves_left(M1)),
         write('Bergerak ke atas.'), nl,
         heal_player_pokemon_on_move,       
-        check_tile(X, Y1, Status)
+        check_tile(X, Y1, _)
     ;
         write('Gagal bergerak ke atas! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
-        Status = no_battle
+        showMap
     ).
 
-move(a, Status) :-
+moveLeft :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     X1 is X - 1,
@@ -333,13 +336,13 @@ move(a, Status) :-
         assertz(moves_left(M1)),
         write('Bergerak ke kiri.'), nl,
         heal_player_pokemon_on_move,       
-        check_tile(X1, Y, Status)
+        check_tile(X1, Y, _)
     ;
         write('Gagal bergerak ke kiri! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
-        Status = no_battle
+        showMap
     ).
 
-move(s, Status) :-
+moveDown :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     Y1 is Y + 1,
@@ -351,13 +354,13 @@ move(s, Status) :-
         assertz(moves_left(M1)),
         write('Bergerak ke bawah.'), nl,
         heal_player_pokemon_on_move,       
-        check_tile(X, Y1, Status)
+        check_tile(X, Y1, _)
     ;
         write('Gagal bergerak ke bawah! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
-        Status = no_battle
+        showMap
     ).
 
-move(d, Status) :-
+moveRight :-
     moves_left(M), M > 0,
     player_pos(X, Y),
     X1 is X + 1,
@@ -369,10 +372,10 @@ move(d, Status) :-
         assertz(moves_left(M1)),
         write('Bergerak ke kanan.'), nl,
         heal_player_pokemon_on_move,       
-        check_tile(X1, Y, Status)
+        check_tile(X1, Y, _)
     ;
         write('Gagal bergerak ke kanan! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
-        Status = no_battle
+        showMap
     ).
 
 /* Catch Pokémon */
@@ -390,7 +393,8 @@ catch_pokemon(Name, Rarity) :-
         pokemon_location(Name, Rarity, X, Y, Level),
         add_pokemon_to_inventory(Name),
         retract(pokemon_location(Name, Rarity, X, Y, _)),
-        (tile(X, Y, common) -> retract(tile(X, Y, common)); true)
+        (tile(X, Y, common) -> retract(tile(X, Y, common)); true),
+        showMap
     ;
         write('Kamu gagal menangkap '), write(Name), write('!'), nl,
         write('Persiapkan dirimu! Pertarungan dimulai!'), nl,
@@ -423,7 +427,8 @@ interact(Name, Rarity, Status) :-
         Status = no_battle
     ; Choice = 3 ->
         write('Kamu kabur seperti noob!'), nl,
-        Status = no_battle
+        Status = no_battle,
+        showMap
     ;
         write('Pilihan salah! Masukkan 1, 2, atau 3.'), nl,
         interact(Name, Rarity, Status)
@@ -448,7 +453,8 @@ heal_player_pokemon_on_move :-
 check_tile(X, Y, Status) :-
     (tile(X, Y, pokecenter) ->
         write('Kamu berada di PokéCenter! Gunakan perintah "heal" untuk memulihkan semua Pokémon.'), nl,
-        Status = no_battle
+        Status = no_battle,
+        showMap
     ; tile(X, Y, grass) ->
         (pokemon_location(Name, Rarity, X, Y, Level) ->
             write('Kamu memasuki semak-semak!'), nl,
@@ -460,7 +466,8 @@ check_tile(X, Y, Status) :-
         ;
             write('Kamu memasuki semak-semak!'), nl,
             write('Sepertinya tidak ada tanda-tanda kehidupan disini...'), nl,
-            Status = no_battle
+            Status = no_battle,
+            showMap
         )
     ;
         (tile(X, Y, common), pokemon_location(Name, Rarity, X, Y, Level) ->
@@ -470,83 +477,119 @@ check_tile(X, Y, Status) :-
             write('3. Kabur (noob)'), nl,
             interact(Name, Rarity, Status)
         ;
-            Status = no_battle
+            Status = no_battle,
+            showMap
         )
     ).
 
-/* Validate user input */
-valid_input(w).
-valid_input(a).
-valid_input(s).
-valid_input(d).
-valid_input(i).
-valid_input('I').
-valid_input('stats').
-valid_input('heal').
-valid_input('switch').
+/* Top-level commands */
+moveRight :- process_command(moveRight).
+moveLeft :- process_command(moveLeft).
+moveUp :- process_command(moveUp).
+moveDown :- process_command(moveDown).
+showBag :- process_command(showBag).
+showStats :- process_command(showStats).
+heal :- process_command(heal).
+switchPokemon :- process_command(switchPokemon).
 
-/* Read user input */
-read_input(Input) :-
-    write('Masukkan arah (W/A/S/D), I (inventaris), STATS (lihat party), atau HEAL (pulihkan di PokéCenter): '),
-    read(Input).
-
-/* Game loop */
-game_loop :-
+/* Process a single command */
+process_command(moveRight) :-
     moves_left(M),
     (M = 0 ->
         write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
         start_boss_battle
     ;
-        read_input(Input),
-        ((Input = i ; Input = 'I') ->
-            showBag,
-            showMap,
-            game_loop
-        ; Input == 'stats' ->
-            show_party_stats,
-            showMap,
-            game_loop
-        ; Input == 'heal' ->
-            (heal ->
-                showMap,
-                game_loop
-            ;
-                game_loop
-            )
-        ; Input == 'switch' ->
-            write('--- Party Pokémon ---'), nl,
-            party(PartyList),
-            (PartyList \= [] -> print_party(PartyList, 1); write('Party kosong.'), nl),
-            write('--- Bag Pokémon ---'), nl,
-            findall(PokemonID, inventory(pokeball, terisi, PokemonID), BagList),
-            (BagList \= [] -> print_party(BagList, 1); write('Bag kosong.'), nl),
-            (PartyList \= [], BagList \= [] ->
-                write('Masukkan indeks party (0-based): '), read(IdxParty),
-                write('Masukkan indeks bag (0-based): '), read(IdxBag),
-                (setParty(IdxParty, IdxBag) ->
-                    showMap,
-                    game_loop
-                ;
-                    write('Gagal menukar Pokémon! Coba lagi.'), nl,
-                    game_loop
-                )
-            ;
-                write('Party atau bag kosong! Tidak bisa menukar.'), nl,
-                showMap,
-                game_loop
-            ) 
-        ; valid_input(Input) ->
-            move(Input, Status),
-            (Status = no_battle -> showMap; true),
-            game_loop
+        moveRight
+    ).
+
+process_command(moveLeft) :-
+    moves_left(M),
+    (M = 0 ->
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
+        start_boss_battle
+    ;
+        moveLeft
+    ).
+
+process_command(moveUp) :-
+    moves_left(M),
+    (M = 0 ->
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
+        start_boss_battle
+    ;
+        moveUp
+    ).
+
+process_command(moveDown) :-
+    moves_left(M),
+    (M = 0 ->
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
+        start_boss_battle
+    ;
+        moveDown
+    ).
+
+process_command(showBag) :-
+    moves_left(M),
+    (M = 0 ->
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
+        start_boss_battle
+    ;
+        showBag,
+        showMap
+    ).
+
+process_command(showStats) :-
+    moves_left(M),
+    (M = 0 ->
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
+        start_boss_battle
+    ;
+        show_party_stats,
+        showMap
+    ).
+
+process_command(heal) :-
+    moves_left(M),
+    (M = 0 ->
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
+        start_boss_battle
+    ;
+        (heal ->
+            true
         ;
-            write('Input salah! Harap masukkan W, A, S, D, I, STATS, atau HEAL.'), nl,
-            showMap,
-            game_loop
+            true
         )
     ).
 
-/* Helper to print party or bag with numbering (reused from battle.pl) */
+process_command(switchPokemon) :-
+    moves_left(M),
+    (M = 0 ->
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
+        start_boss_battle
+    ;
+        write('--- Party Pokémon ---'), nl,
+        party(PartyList),
+        (PartyList \= [] -> print_party(PartyList, 1); write('Party kosong.'), nl),
+        write('--- Bag Pokémon ---'), nl,
+        findall(PokemonID, inventory(pokeball, terisi, PokemonID), BagList),
+        (BagList \= [] -> print_party(BagList, 1); write('Bag kosong.'), nl),
+        (PartyList \= [], BagList \= [] ->
+            write('Masukkan indeks party (0-based): '), read(IdxParty),
+            write('Masukkan indeks bag (0-based): '), read(IdxBag),
+            (setParty(IdxParty, IdxBag) ->
+                showMap
+            ;
+                write('Gagal menukar Pokémon! Coba lagi.'), nl,
+                showMap
+            )
+        ;
+            write('Party atau bag kosong! Tidak bisa menukar.'), nl,
+            showMap
+        )
+    ).
+
+/* Helper to print party or bag with numbering */
 print_party([], _).
 print_party([Pokemon|Rest], N) :-
     format('~d. ~w~n', [N, Pokemon]),
@@ -555,8 +598,4 @@ print_party([Pokemon|Rest], N) :-
 
 /* Start game */
 moveStart :-
-    start_game,
-    init_map,
-    write('Permainan dimulai! Gunakan W (atas), A (kiri), S (bawah), D (kanan), I (lihat inventaris), STATS (lihat party), atau HEAL (di PokéCenter).'), nl,
-    showMap,
-    game_loop.
+    start_game.
