@@ -133,17 +133,39 @@ add_pokemon_to_inventory(PokemonID) :-
 add_pokemon_to_inventory(_) :-
     write('Tas penuh atau tidak ada Pokeball kosong!'), nl, fail.
 
-
-% switch(idxDeck, idxTas)
-switch(IdxDeck, IdxInv) :-
-    findall(ID, inventory(pokeball, terisi, ID), List),
-    nth1(IdxInv, List, NewPokemon),
+% Switch Pokémon between party and inventory
+setParty(IdxParty, IdxBag) :-
+    party(PartyList),
+    length(PartyList, PartyLen),
+    IdxParty >= 0, IdxParty < PartyLen,
+    findall(PokemonID, inventory(pokeball, terisi, PokemonID), BagList),
+    length(BagList, BagLen),
+    IdxBag >= 0, IdxBag < BagLen,
+    nth0(IdxParty, PartyList, OldPokemon),
+    nth0(IdxBag, BagList, NewPokemon),
+    replace_nth0(PartyList, IdxParty, NewPokemon, NewPartyList),
+    retract(party(PartyList)),
+    assertz(party(NewPartyList)),
     retract(inventory(pokeball, terisi, NewPokemon)),
-    assertz(inventory(pokeball, kosong, -1)),
+    assertz(inventory(pokeball, terisi, OldPokemon)),
+    write('Pemain menukar '), write(OldPokemon), write(' di party dengan '), write(NewPokemon), write(' di bag.'), nl,
+    write('Pokemon yang ada di party saat ini:'), nl,
+    print_party(NewPartyList, 1),
+    !.
+setParty(_, _) :-
+    write('Invalid index for party or bag!'), nl,
+    fail.
 
-    % Ganti Pokémon aktif di deck
-    switch_active_pokemon(IdxDeck, NewPokemon),
-    write('Pokemon berhasil ditukar!'), nl.
+% Helper to replace nth element in list (0-based)
+replace_nth0([_|T], 0, X, [X|T]).
+replace_nth0([H|T], N, X, [H|R]) :- N > 0, N1 is N - 1, replace_nth0(T, N1, X, R).
+
+% Helper to print party with numbering
+print_party([], _).
+print_party([Pokemon|Rest], N) :-
+    format('~d. ~w~n', [N, Pokemon]),
+    N1 is N + 1,
+    print_party(Rest, N1).
 
 % Dummy calculate_damage untuk pengujian
 calculate_damage(Power, ATK, _, Damage) :-

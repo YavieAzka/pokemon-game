@@ -470,6 +470,7 @@ valid_input(i).
 valid_input('I').
 valid_input('stats').
 valid_input('heal').
+valid_input('switch').
 
 % Read user input
 read_input(Input) :-
@@ -499,6 +500,28 @@ game_loop :-
             ;
                 game_loop
             )
+        ; Input == 'switch' ->
+            write('--- Party Pokémon ---'), nl,
+            party(PartyList),
+            (PartyList \= [] -> print_party(PartyList, 1); write('Party kosong.'), nl),
+            write('--- Bag Pokémon ---'), nl,
+            findall(PokemonID, inventory(pokeball, terisi, PokemonID), BagList),
+            (BagList \= [] -> print_party(BagList, 1); write('Bag kosong.'), nl),
+            (PartyList \= [], BagList \= [] ->
+                write('Masukkan indeks party (0-based): '), read(IdxParty),
+                write('Masukkan indeks bag (0-based): '), read(IdxBag),
+                (setParty(IdxParty, IdxBag) ->
+                    showMap,
+                    game_loop
+                ;
+                    write('Gagal menukar Pokémon! Coba lagi.'), nl,
+                    game_loop
+                )
+            ;
+                write('Party atau bag kosong! Tidak bisa menukar.'), nl,
+                showMap,
+                game_loop
+            ) 
         ; valid_input(Input) ->
             move(Input, Status),
             (Status = no_battle -> showMap; true),
@@ -509,6 +532,14 @@ game_loop :-
             game_loop
         )
     ).
+
+
+% Helper to print party or bag with numbering (reused from battle.pl)
+print_party([], _).
+print_party([Pokemon|Rest], N) :-
+    format('~d. ~w~n', [N, Pokemon]),
+    N1 is N + 1,
+    print_party(Rest, N1).
 
 % Start game
 moveStart :-
