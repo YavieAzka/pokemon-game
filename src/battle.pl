@@ -116,21 +116,35 @@ add_pokemon_to_inventory(PokemonID) :-
 add_pokemon_to_inventory(_) :-
     write('Tas penuh atau tidak ada Pokeball kosong!'), nl, fail.
 
-% Switch Pokémon between party and inventory
+/* Switch Pokemon between party and inventory */
 setParty(IdxParty, IdxBag) :-
     party(PartyList),
     length(PartyList, PartyLen),
     IdxParty >= 0, IdxParty < PartyLen,
-    findall(PokemonID, inventory(pokeball, terisi, PokemonID), BagList),
-    length(BagList, BagLen),
+    findall([SlotNum, PokemonID], inventory(SlotNum, pokeball, terisi, PokemonID), BagListWithSlots),
+    length(BagListWithSlots, BagLen),
     IdxBag >= 0, IdxBag < BagLen,
     nth0(IdxParty, PartyList, OldPokemon),
-    nth0(IdxBag, BagList, NewPokemon),
+    nth0(IdxBag, BagListWithSlots, [SlotNum, NewPokemon]),
+    % Update player_pokemon for both Pokémon
+    pokemon(NewPokemon, _, _, _, _, NewMaxHP, NewATK, NewDEF, _, _, _),
+    (   pokemon_location(NewPokemon, _, _, _, NewLevel) -> true
+    ;   NewLevel = 5
+    ),
+    retractall(player_pokemon(NewPokemon, _, _, _, _, _)),
+    assertz(player_pokemon(NewPokemon, NewLevel, NewMaxHP, NewMaxHP, NewATK, NewDEF)),
+    pokemon(OldPokemon, _, _, _, _, OldMaxHP, OldATK, OldDEF, _, _, _),
+    (   pokemon_location(OldPokemon, _, _, _, OldLevel) -> true
+    ;   OldLevel = 5
+    ),
+    retractall(player_pokemon(OldPokemon, _, _, _, _, _)),
+    assertz(player_pokemon(OldPokemon, OldLevel, OldMaxHP, OldMaxHP, OldATK, OldDEF)),
+    % Update party and inventory
     replace_nth0(PartyList, IdxParty, NewPokemon, NewPartyList),
     retract(party(PartyList)),
     assertz(party(NewPartyList)),
-    retract(inventory(pokeball, terisi, NewPokemon)),
-    assertz(inventory(pokeball, terisi, OldPokemon)),
+    retract(inventory(SlotNum, pokeball, terisi, NewPokemon)),
+    assertz(inventory(SlotNum, pokeball, terisi, OldPokemon)),
     write('Pemain menukar '), write(OldPokemon), write(' di party dengan '), write(NewPokemon), write(' di bag.'), nl,
     write('Pokemon yang ada di party saat ini:'), nl,
     print_party(NewPartyList, 1),
@@ -149,7 +163,6 @@ print_party([Pokemon|Rest], N) :-
     format('~d. ~w~n', [N, Pokemon]),
     N1 is N + 1,
     print_party(Rest, N1).
-
 
 show_pokemon_stats(PlayerPokemon, OpponentPokemon) :-
     player_pokemon(PlayerPokemon, _, PlayerCurrentHP, MaxHP, ATK, DEF),

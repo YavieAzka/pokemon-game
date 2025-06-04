@@ -2,7 +2,7 @@
 :- dynamic(player_pos/2).
 :- dynamic(moves_left/1).
 :- dynamic(pokemon_location/5).
-:- dynamic(inventory/3).
+:- dynamic(inventory/4).
 :- dynamic(player_pokemon/6).
 :- dynamic(heal_count/1).
 
@@ -262,7 +262,7 @@ heal :-
             PartyPokemonList),
     heal_all_pokemon(PartyPokemonList),
     /* Heal bag Pokémon */
-    findall(PokemonID, inventory(pokeball, terisi, PokemonID), BagPokemonList),
+    findall(PokemonID, inventory(_, pokeball, terisi, PokemonID), BagPokemonList),
     heal_bag_pokemon(BagPokemonList),
     NewCount is Count - 1,
     retract(heal_count(Count)),
@@ -380,6 +380,8 @@ moveRight :-
 
 /* Catch Pokémon */
 catch_pokemon(Name, Rarity) :-
+    count_empty_pokeballs(EmptyCount),
+    EmptyCount > 0,
     (Rarity = common -> BaseRate is 40;
      Rarity = rare -> BaseRate is 30;
      Rarity = epic -> BaseRate is 25;
@@ -391,16 +393,22 @@ catch_pokemon(Name, Rarity) :-
         write('Kamu berhasil menangkap '), write(Name), write('!'), nl,
         pokemon(Name, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
         pokemon_location(Name, Rarity, X, Y, Level),
-        add_pokemon_to_inventory(Name),
+        addPokemonInventory(Name),
         retract(pokemon_location(Name, Rarity, X, Y, _)),
         (tile(X, Y, common) -> retract(tile(X, Y, common)); true),
-        showMap
+        showMap,
+        !
     ;
         write('Kamu gagal menangkap '), write(Name), write('!'), nl,
         write('Persiapkan dirimu! Pertarungan dimulai!'), nl,
         select_player_pokemon(PlayerPokemon),
-        start_battle(PlayerPokemon, Name)
+        start_battle(PlayerPokemon, Name),
+        !
     ).
+catch_pokemon(Name, _) :-
+    write('Kamu gagal menangkap '), write(Name), write('! Tidak ada Pokeball kosong!'), nl,
+    showMap,
+    !.
 
 /* Select player's Pokémon for battle */
 select_player_pokemon(PlayerPokemon) :-
@@ -455,7 +463,7 @@ check_tile(X, Y, Status) :-
         write('Kamu berada di PokéCenter! Gunakan perintah "heal" untuk memulihkan semua Pokémon.'), nl,
         Status = no_battle,
         showMap
-    ; tile(X, Y, grass) ->
+    ; tile(X, Y, grass),
         (pokemon_location(Name, Rarity, X, Y, Level) ->
             write('Kamu memasuki semak-semak!'), nl,
             write('Kamu menemukan '), write(Name), write(' dengan rarity '), write(Rarity), write('! Pilih opsi:'), nl,
@@ -568,11 +576,11 @@ process_command(switchPokemon) :-
         write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
         start_boss_battle
     ;
-        write('--- Party Pokémon ---'), nl,
+        write('--- Party Pokemon ---'), nl,
         party(PartyList),
         (PartyList \= [] -> print_party(PartyList, 1); write('Party kosong.'), nl),
-        write('--- Bag Pokémon ---'), nl,
-        findall(PokemonID, inventory(pokeball, terisi, PokemonID), BagList),
+        write('--- Bag Pokemon ---'), nl,
+        findall(PokemonID, inventory(_, pokeball, terisi, PokemonID), BagList),
         (BagList \= [] -> print_party(BagList, 1); write('Bag kosong.'), nl),
         (PartyList \= [], BagList \= [] ->
             write('Masukkan indeks party (0-based): '), read(IdxParty),
