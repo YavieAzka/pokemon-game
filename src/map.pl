@@ -14,7 +14,7 @@ init_heal_count :-
 /* Initialize moves */
 init_moves :-
     retractall(moves_left(_)),
-    assertz(moves_left(20)).
+    assertz(moves_left(2)).
 
 /* Initialize player position */
 init_player :-
@@ -307,80 +307,89 @@ heal_bag_pokemon([Name|Rest]) :-
 
 /* Validate and process movement */
 moveUp :-
-    moves_left(M), M > 0,
-    player_pos(X, Y),
-    Y1 is Y - 1,
-    (   Y1 >= 0 ->
-        retract(player_pos(X, Y)),
-        assertz(player_pos(X, Y1)),
-        M1 is M - 1,
-        retract(moves_left(M)),
-        assertz(moves_left(M1)),
-        write('Bergerak ke atas.'), nl,
-        heal_player_pokemon_on_move,       
-        check_tile(X, Y1, _), 
-        ( M1 =:= 0 -> start_boss_battle ; true ).
-    ;
-        write('Gagal bergerak ke atas! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
-        showMap
+    moves_left(M),
+    (   M = 0 ->
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl, nl,
+        start_boss_battle, !
+    ;   player_pos(X, Y),
+        Y1 is Y - 1,
+        (   Y1 >= 0 ->
+            retract(player_pos(X, Y)),
+            assertz(player_pos(X, Y1)),
+            M1 is M - 1,
+            retract(moves_left(M)),
+            assertz(moves_left(M1)),
+            write('Bergerak ke atas.'), nl,
+            heal_player_pokemon_on_move,       
+            check_tile(X, Y1, _)
+        ;   write('Gagal bergerak ke atas! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
+            showMap
+        )
     ).
 
 moveLeft :-
-    moves_left(M), M > 0,
-    player_pos(X, Y),
-    X1 is X - 1,
-    (   X1 >= 0 ->
-        retract(player_pos(X, Y)),
-        assertz(player_pos(X1, Y)),
-        M1 is M - 1,
-        retract(moves_left(M)),
-        assertz(moves_left(M1)),
-        write('Bergerak ke kiri.'), nl,
-        heal_player_pokemon_on_move,       
-        check_tile(X1, Y, _), 
-        ( M1 =:= 0 -> start_boss_battle ; true ).
-    ;
-        write('Gagal bergerak ke kiri! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
-        showMap
+    moves_left(M),
+    (   M = 0 ->
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl, nl,
+        start_boss_battle, !
+    ;   player_pos(X, Y),
+        X1 is X - 1,
+        (   X1 >= 0 ->
+            retract(player_pos(X, Y)),
+            assertz(player_pos(X1, Y)),
+            M1 is M - 1,
+            retract(moves_left(M)),
+            assertz(moves_left(M1)),
+            write('Bergerak ke kiri.'), nl,
+            heal_player_pokemon_on_move,       
+            check_tile(X1, Y, _)
+        ;   write('Gagal bergerak ke kiri! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
+            showMap
+        )
     ).
 
 moveDown :-
-    moves_left(M), M > 0,
-    player_pos(X, Y),
-    Y1 is Y + 1,
-    (   Y1 < 8 ->
-        retract(player_pos(X, Y)),
-        assertz(player_pos(X, Y1)),
-        M1 is M - 1,
-        retract(moves_left(M)),
-        assertz(moves_left(M1)),
-        write('Bergerak ke bawah.'), nl,
-        heal_player_pokemon_on_move,       
-        check_tile(X, Y1, _), 
-        ( M1 =:= 0 -> start_boss_battle ; true ).
-    ;
-        write('Gagal bergerak ke bawah! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
-        showMap
+    moves_left(M),
+    (   M = 0 ->
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl, nl,
+        start_boss_battle, !
+    ;   player_pos(X, Y),
+        Y1 is Y + 1,
+        (   Y1 < 8 ->
+            retract(player_pos(X, Y)),
+            assertz(player_pos(X, Y1)),
+            M1 is M - 1,
+            retract(moves_left(M)),
+            assertz(moves_left(M1)),
+            write('Bergerak ke bawah.'), nl,
+            heal_player_pokemon_on_move,       
+            check_tile(X, Y1, _)
+        ;   write('Gagal bergerak ke bawah! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
+            showMap
+        )
     ).
 
 moveRight :-
-    moves_left(M), M > 0,
-    player_pos(X, Y),
-    X1 is X + 1,
-    (   X1 < 8 ->
-        retract(player_pos(X, Y)),
-        assertz(player_pos(X1, Y)),
-        M1 is M - 1,
-        retract(moves_left(M)),
-        assertz(moves_left(M1)),
-        write('Bergerak ke kanan.'), nl,
-        heal_player_pokemon_on_move,       
-        check_tile(X1, Y, _), 
-        ( M1 =:= 0 -> start_boss_battle ; true ).
-    ;
-        write('Gagal bergerak ke kanan! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
-        showMap
+    moves_left(M),
+    (   M = 0 ->
+        write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl, nl,
+        start_boss_battle, !
+    ;   player_pos(X, Y),
+        X1 is X + 1,
+        (   X1 < 8 ->
+            retract(player_pos(X, Y)),
+            assertz(player_pos(X1, Y)),
+            M1 is M - 1,
+            retract(moves_left(M)),
+            assertz(moves_left(M1)),
+            write('Bergerak ke kanan.'), nl,
+            heal_player_pokemon_on_move,       
+            check_tile(X1, Y, _)
+        ;   write('Gagal bergerak ke kanan! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
+            showMap
+        )
     ).
+
 
 /* Catch Pokémon */
 catch_pokemon(Name, Rarity) :-
