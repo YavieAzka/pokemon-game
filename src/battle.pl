@@ -108,9 +108,11 @@ start_battle(PlayerPokemon, OpponentPokemon) :-
 
 % Tambahkan Pokemon ke pokeball
 add_pokemon_to_inventory(PokemonID) :-
-    inventory(pokeball, kosong, -1),
-    retract(inventory(pokeball, kosong, -1)),
-    assertz(inventory(pokeball, terisi, PokemonID)), !.
+    findall(SlotNum, inventory(SlotNum, pokeball, kosong, -1), EmptySlots),
+    EmptySlots \= [],
+    sort(EmptySlots, [FirstSlot|_]),
+    retract(inventory(FirstSlot, pokeball, kosong, -1)),
+    assertz(inventory(FirstSlot, pokeball, terisi, PokemonID)), !.
 
 % Gagal karena inventory penuh atau tidak ada pokeball kosong
 add_pokemon_to_inventory(_) :-

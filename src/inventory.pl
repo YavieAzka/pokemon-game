@@ -25,17 +25,24 @@ init_empty_slots(SlotNum, MaxSlot) :-
 % Menampilkan tas pemain
 showBag :-
     write('===== ISI TAS PEMAIN ====='), nl,
-    findall(Display, displayBag(Display), Displays),
+    findall([SlotNum, Display], displayBagWithSlot(SlotNum, Display), SlotDisplays),
+    sort(SlotDisplays, SortedSlotDisplays),
+    extract_displays(SortedSlotDisplays, Displays),
     printBag(Displays).
 
-displayBag(Label) :-
-    inventory(_, pokeball, kosong, -1), Label = 'Pokeball Kosong'.
-displayBag(PokemonID) :-
-    inventory(_, pokeball, terisi, PokemonID).
-displayBag(Label) :-
-    inventory(_, tools, _, _), Label = 'Tools'.
-displayBag(Label) :-
-    inventory(_, empty, none, -1), Label = 'Slot Kosong'.
+displayBagWithSlot(SlotNum, Label) :-
+    inventory(SlotNum, pokeball, kosong, -1), Label = 'Pokeball Kosong'.
+displayBagWithSlot(SlotNum, PokemonID) :-
+    inventory(SlotNum, pokeball, terisi, PokemonID).
+displayBagWithSlot(SlotNum, Label) :-
+    inventory(SlotNum, tools, _, _), Label = 'Tools'.
+displayBagWithSlot(SlotNum, Label) :-
+    inventory(SlotNum, empty, none, -1), Label = 'Slot Kosong'.
+
+% Extract displays from sorted slot-display pairs
+extract_displays([], []).
+extract_displays([[_, Display]|Rest], [Display|RestDisplays]) :-
+    extract_displays(Rest, RestDisplays).
 
 printBag(Items) :-
     write('+----------------+----------------+----------------+--------------------+'), nl,
@@ -97,9 +104,11 @@ printSelKosong(N) :-
 
 % Tambahkan Pokemon ke pokeball
 addPokemonInventory(PokemonID) :-
-    inventory(SlotNum, pokeball, kosong, -1),
-    retract(inventory(SlotNum, pokeball, kosong, -1)),
-    assertz(inventory(SlotNum, pokeball, terisi, PokemonID)), !.
+    findall(SlotNum, inventory(SlotNum, pokeball, kosong, -1), EmptySlots),
+    EmptySlots \= [],
+    sort(EmptySlots, [FirstSlot|_]),
+    retract(inventory(FirstSlot, pokeball, kosong, -1)),
+    assertz(inventory(FirstSlot, pokeball, terisi, PokemonID)), !.
 
 % Gagal karena inventory penuh atau tidak ada pokeball kosong
 addPokemonInventory(_) :-
@@ -131,3 +140,4 @@ addItemToEmptySlot(Item) :-
 % Gagal jika tidak ada slot kosong
 addItemToEmptySlot(_) :-
     write('Tidak ada slot kosong!'), nl, fail.
+
