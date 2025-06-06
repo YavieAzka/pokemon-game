@@ -318,7 +318,8 @@ moveUp :-
         assertz(moves_left(M1)),
         write('Bergerak ke atas.'), nl,
         heal_player_pokemon_on_move,       
-        check_tile(X, Y1, _)
+        check_tile(X, Y1, _), 
+        ( M1 =:= 0 -> start_boss_battle ; true ).
     ;
         write('Gagal bergerak ke atas! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
         showMap
@@ -336,7 +337,8 @@ moveLeft :-
         assertz(moves_left(M1)),
         write('Bergerak ke kiri.'), nl,
         heal_player_pokemon_on_move,       
-        check_tile(X1, Y, _)
+        check_tile(X1, Y, _), 
+        ( M1 =:= 0 -> start_boss_battle ; true ).
     ;
         write('Gagal bergerak ke kiri! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
         showMap
@@ -354,7 +356,8 @@ moveDown :-
         assertz(moves_left(M1)),
         write('Bergerak ke bawah.'), nl,
         heal_player_pokemon_on_move,       
-        check_tile(X, Y1, _)
+        check_tile(X, Y1, _), 
+        ( M1 =:= 0 -> start_boss_battle ; true ).
     ;
         write('Gagal bergerak ke bawah! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
         showMap
@@ -372,7 +375,8 @@ moveRight :-
         assertz(moves_left(M1)),
         write('Bergerak ke kanan.'), nl,
         heal_player_pokemon_on_move,       
-        check_tile(X1, Y, _)
+        check_tile(X1, Y, _), 
+        ( M1 =:= 0 -> start_boss_battle ; true ).
     ;
         write('Gagal bergerak ke kanan! Kamu berada di ujung map, silahkan bergerak ke arah yang berbeda!'), nl,
         showMap
