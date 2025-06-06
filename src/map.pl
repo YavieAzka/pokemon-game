@@ -575,24 +575,59 @@ process_command(switchPokemon) :-
     (M = 0 ->
         write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
         start_boss_battle
-    ;
-        write('--- Party Pokemon ---'), nl,
+    ;        write('--- Party Pokemon ---'), nl,
         party(PartyList),
+        length(PartyList, PartyLen),
         (PartyList \= [] -> print_party(PartyList, 1); write('Party kosong.'), nl),
+        write('Ukuran party: '), write(PartyLen), write('/4'), nl,
         write('--- Bag Pokemon ---'), nl,
         findall(PokemonID, inventory(_, pokeball, terisi, PokemonID), BagList),
         (BagList \= [] -> print_party(BagList, 1); write('Bag kosong.'), nl),
-        (PartyList \= [], BagList \= [] ->
-            write('Masukkan indeks party (0-based): '), read(IdxParty),
-            write('Masukkan indeks bag (0-based): '), read(IdxBag),
-            (setParty(IdxParty, IdxBag) ->
-                showMap
+        (BagList \= [] ->
+            (PartyLen < 4 ->
+                write('Pilih opsi:'), nl,
+                write('1. Tukar Pokemon di party dengan Pokemon di bag'), nl,
+                write('2. Tambah Pokemon dari bag ke party'), nl,
+                read(Choice),
+                (Choice = 1, PartyList \= [] ->
+                    write('Masukkan indeks party (0-based): '), read(IdxParty),
+                    write('Masukkan indeks bag (0-based): '), read(IdxBag),
+                    (setParty(IdxParty, IdxBag) ->
+                        showMap
+                    ;
+                        write('Gagal menukar Pokémon! Coba lagi.'), nl,
+                        showMap
+                    )
+                ; Choice = 2 ->
+                    write('Masukkan indeks bag (0-based): '), read(IdxBag),
+                    (setParty(-1, IdxBag) ->
+                        showMap
+                    ;
+                        write('Gagal menambah Pokémon! Coba lagi.'), nl,
+                        showMap
+                    )
+                ; Choice = 1, PartyList = [] ->
+                    write('Party kosong! Gunakan opsi 2 untuk menambah Pokemon.'), nl,
+                    showMap
+                ;
+                    write('Pilihan tidak valid!'), nl,
+                    showMap
+                )
+            ; PartyList \= [] ->
+                write('Party sudah penuh (4/4)! Hanya bisa menukar Pokemon.'), nl,
+                write('Masukkan indeks party (0-based): '), read(IdxParty),
+                write('Masukkan indeks bag (0-based): '), read(IdxBag),
+                (setParty(IdxParty, IdxBag) ->
+                    showMap
+                ;
+                    write('Gagal menukar Pokémon! Coba lagi.'), nl,
+                    showMap
+                )
             ;
-                write('Gagal menukar Pokémon! Coba lagi.'), nl,
-                showMap
-            )
+                write('Party penuh dan kosong? Error tidak seharusnya terjadi.'), nl,
+                showMap            )
         ;
-            write('Party atau bag kosong! Tidak bisa menukar.'), nl,
+            write('Bag kosong! Tidak ada Pokemon untuk ditambah atau ditukar.'), nl,
             showMap
         )
     ).

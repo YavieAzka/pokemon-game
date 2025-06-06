@@ -45,7 +45,7 @@ useSkill(PlayerPokemon, OpponentPokemon, Skill) :-
     apply_effect(Skill, PlayerPokemon, OpponentPokemon),
     !.
 
-% Apply skill effects using evalEffect and applyEff from skill.pl
+% Apply effect setelajh menggunakan skill
 apply_effect(SkillUsed, PlayerPokemon, OpponentPokemon) :-
     retractall(active_pokemon(_, _)),
     assertz(active_pokemon(player, PlayerPokemon)),
@@ -118,17 +118,69 @@ add_pokemon_to_inventory(PokemonID) :-
 add_pokemon_to_inventory(_) :-
     write('Tas penuh atau tidak ada Pokeball kosong!'), nl, fail.
 
-/* Switch Pokemon between party and inventory */
-setParty(IdxParty, IdxBag) :-
+% Tambahkan Pokemon ke party (maksimal 4)
+addToParty(PokemonID) :-
     party(PartyList),
     length(PartyList, PartyLen),
-    IdxParty >= 0, IdxParty < PartyLen,
+    PartyLen < 4,
+    inventory(SlotNum, pokeball, terisi, PokemonID),
+    % Update player_pokemon
+    pokemon(PokemonID, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
+    (   pokemon_location(PokemonID, _, _, _, Level) -> true
+    ;   Level = 5
+    ),
+    retractall(player_pokemon(PokemonID, _, _, _, _, _)),
+    assertz(player_pokemon(PokemonID, Level, MaxHP, MaxHP, ATK, DEF)),
+    % Add ke party
+    append(PartyList, [PokemonID], NewPartyList),
+    retract(party(PartyList)),
+    assertz(party(NewPartyList)),
+    % Hapus dari inventory
+    retract(inventory(SlotNum, pokeball, terisi, PokemonID)),
+    assertz(inventory(SlotNum, pokeball, kosong, -1)),
+    write('Pokemon '), write(PokemonID), write(' berhasil ditambahkan ke party!'), nl,
+    write('Ukuran party saat ini: '), write(PartyLen + 1), write('/4'), nl,!.
+
+addToParty(_) :-
+    party(PartyList),
+    length(PartyList, PartyLen),
+    PartyLen >= 4,
+    write('Party sudah penuh! Maksimal 4 Pokemon di party.'), nl,
+    fail.
+
+addToParty(_) :-
+    write('Pokemon tidak ditemukan di bag!'), nl,
+    fail.
+
+/* Switch Pokemon dari party dan inventory */
+% Jika IdxParty = -1, berarti menambah Pokemon ke party
+setParty(-1, IdxBag) :-
+    party(PartyList),
+    length(PartyList, PartyLen),
+    (PartyLen >= 4 ->
+        write('Party sudah penuh! Maksimal 4 Pokemon di party.'), nl,
+        fail
+    ;
+        findall([SlotNum, PokemonID], inventory(SlotNum, pokeball, terisi, PokemonID), BagListWithSlots),
+        length(BagListWithSlots, BagLen),
+        IdxBag >= 0, IdxBag < BagLen,
+        nth0(IdxBag, BagListWithSlots, [SlotNum, NewPokemon]),
+        addToParty(NewPokemon)
+    ),
+    !.
+
+% Tukar Pokemon di party dengan Pokemon di bag
+setParty(IdxParty, IdxBag) :-
+    IdxParty >= 0,  
+    party(PartyList),
+    length(PartyList, PartyLen),
+    IdxParty < PartyLen,
     findall([SlotNum, PokemonID], inventory(SlotNum, pokeball, terisi, PokemonID), BagListWithSlots),
     length(BagListWithSlots, BagLen),
     IdxBag >= 0, IdxBag < BagLen,
     nth0(IdxParty, PartyList, OldPokemon),
     nth0(IdxBag, BagListWithSlots, [SlotNum, NewPokemon]),
-    % Update player_pokemon for both Pokémon
+    % Update player_pokemon untuk NewPokemon dan OldPokemon
     pokemon(NewPokemon, _, _, _, _, NewMaxHP, NewATK, NewDEF, _, _, _),
     (   pokemon_location(NewPokemon, _, _, _, NewLevel) -> true
     ;   NewLevel = 5
@@ -141,7 +193,7 @@ setParty(IdxParty, IdxBag) :-
     ),
     retractall(player_pokemon(OldPokemon, _, _, _, _, _)),
     assertz(player_pokemon(OldPokemon, OldLevel, OldMaxHP, OldMaxHP, OldATK, OldDEF)),
-    % Update party and inventory
+    % Update party dan inventory
     replace_nth0(PartyList, IdxParty, NewPokemon, NewPartyList),
     retract(party(PartyList)),
     assertz(party(NewPartyList)),
@@ -155,11 +207,11 @@ setParty(_, _) :-
     write('Invalid index for party or bag!'), nl,
     fail.
 
-% Helper to replace nth element in list (0-based)
+% Mengganti elemen ke-N dari list
 replace_nth0([_|T], 0, X, [X|T]).
 replace_nth0([H|T], N, X, [H|R]) :- N > 0, N1 is N - 1, replace_nth0(T, N1, X, R).
 
-% Helper to print party with numbering
+% print party dengan numbering
 print_party([], _).
 print_party([Pokemon|Rest], N) :-
     format('~d. ~w~n', [N, Pokemon]),
