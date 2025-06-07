@@ -449,8 +449,11 @@ handle_enemy_turn :-
     show_border,
     write('Enemy turn!'), nl,
     active_pokemon(opponent, OpponentID),
-    % Angka acak antara 1 dan 100
-    enemy_attack.
+    (OpponentID = mewtwo ->
+        handle_boss_turn
+    ;
+        enemy_attack
+    ).
 
 % Tambah aksi defend musuh
 enemy_defend :-
@@ -540,6 +543,14 @@ handle_battle_end :-
     (last_battle_result(win) ->
         write('You won the battle!'), nl,
         active_pokemon(opponent, OpponentID),
+        active_pokemon(opponent, OpponentID),
+        (OpponentID = mewtwo ->
+            typewriter_print('You defeated the legendary Mewtwo...'),
+            typewriter_print('Peace returns to the world of Pokémon.'),
+            typewriter_print('Congratulations, Champion!')
+        ;
+            write('You won the battle!'), nl
+        ),
         
         pokemon(OpponentID, Rarity, Type, _, _, BaseHP, BaseATK, BaseDEF, Skills, Skill2, EvolvedForm),        
         % Perbarui experience party
@@ -572,7 +583,14 @@ handle_battle_end :-
             write('Failed to capture Pokemon - inventory is full!'), nl
         )
     ; last_battle_result(lose) ->
-        write('You lost the battle!'), nl
+        active_pokemon(opponent, OpponentID),
+        (OpponentID = mewtwo ->
+            typewriter_print('All your Pokémon have fainted...'),
+            typewriter_print('You were defeated by the power of Mewtwo.'),
+            typewriter_print('The world remains under his shadow.')
+        ;
+            write('You lost the battle!'), nl
+        )
     ),
     cleanup_battle_state,
     retractall(opponent_pokemon_stats(_, _, _, _)).
@@ -697,7 +715,7 @@ addToParty(PokemonID) :-
     
     % Check if Pokemon already exists in party
     (member(PokemonID, PartyList) ->
-        % Get existing Pokemon's level
+        % Get existing Pokemons level
         player_pokemon(PokemonID, ExistingLevel, _, _, _, _),        % Bandingkan level
         (NewLevel > ExistingLevel ->
             format('A stronger ~w (Level ~w) was found! Replace the existing one (Level ~w)? (y/n): ', 
@@ -903,3 +921,46 @@ replace_pokemon_in_party([Old|Rest], Old, New, [New|NewRest]) :-
 replace_pokemon_in_party([Other|Rest], Old, New, [Other|NewRest]) :-
     Other \= Old,
     replace_pokemon_in_party(Rest, Old, New, NewRest).
+
+%%====== TAMBAHAN RULES UNTUK BOSS ======%%
+
+% AI khusus boss: mewtwo akan memilih aksi acak (attack, skill, defend)
+handle_boss_turn :-
+    active_pokemon(opponent, mewtwo),
+    random(1, 4, Choice),
+    (
+        Choice = 1 -> enemy_attack;
+        Choice = 2 -> boss_use_skill;
+        Choice = 3 -> enemy_defend
+    ).
+
+% Eksekusi skill boss (psychic_blast atau mind_shock), dengan cooldown untuk mind_shock
+boss_use_skill :-
+    active_pokemon(opponent, mewtwo),
+    active_pokemon(player, PlayerID),
+    pokemon(PlayerID, _, DefType, _, _, _, _, _, _, _, _),
+    player_pokemon(PlayerID, _, _, _, _, PDEF),
+    opponent_pokemon_stats(mewtwo, _, OATK, _),
+
+    random(1, 3, N),
+    (N = 1 -> ChosenSkill = psychic_blast ; ChosenSkill = mind_shock),
+
+    calculateDamage(ChosenSkill, DefType, OATK, PDEF, BaseDmg, TotalDmg),
+    pokemon_hp(PlayerID, CurrentHP),
+    NewHP is max(0, CurrentHP - TotalDmg),
+    retract(pokemon_hp(PlayerID, CurrentHP)),
+    assertz(pokemon_hp(PlayerID, NewHP)),
+
+    format('Mewtwo uses ~w!~n', [ChosenSkill]),
+    format('Deals ~w damage to ~w!~n', [TotalDmg, PlayerID]),
+
+    skillPokemon(ChosenSkill, _, _, EffectID),
+    effectType(EffectID, EffectType),
+    (EffectType \= none ->
+        effectDetail(EffectID, EffectData),
+        retractall(active_pokemon(enemy, _)),
+        assertz(active_pokemon(enemy, PlayerID)),
+        applyEff(EffectData, EffectType, _)
+    ; true).
+
+
