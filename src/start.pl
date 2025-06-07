@@ -3,7 +3,7 @@
 
 /* start_game: setup awal permainan */
 start_game :-
-    write('Masukkan nama pemain: '), read(Name),
+    get_valid_player_name(Name),
     retractall(player(_)), asserta(player(Name)),
     retractall(party(_)),
     write('Pilih 2 starter pokemon dari daftar berikut:'), nl,
@@ -16,6 +16,36 @@ start_game :-
     init_map,
     write('Permainan dimulai! Gunakan perintah: moveRight, moveLeft, moveUp, moveDown, showBag, showStats, heal, switchPokemon.'), nl,
     showMap.
+
+/* Fungsi input nama yang mengulang sampai valid */
+get_valid_player_name(Name) :-
+    write('Masukkan nama pemain (tulis dengan tanda petik, contoh: \'Pikacuu\'): '), read(Input),
+    ( valid_name(Input) ->
+        Name = Input
+    ; write('Nama tidak valid. Hanya boleh terdiri dari huruf.'), nl,
+      get_valid_player_name(Name)
+    ).
+
+/* Fungsi rekursi pengecekan untuk nama valid (harus huruf) */
+valid_name(Name) :-
+    atom_chars(Name, Chars),
+    all_alpha(Chars).
+
+/* Basis: list kosong dianggap valid */
+all_alpha([]).
+
+/* Rekurens: cek head, lalu lanjut ke tail */
+all_alpha([C|Cs]) :-
+    is_alpha(C),
+    all_alpha(Cs).
+
+is_alpha(C) :-
+    char_code(C, Code),
+    (
+        (Code >= 65, Code =< 90) ;      % A-Z
+        (Code >= 97, Code =< 122) ;     % a-z
+        Code =:= 32                   % spasi
+    ).
 
 /* Mapping angka ke nama pokemon */
 starter_by_choice(1, charmander).

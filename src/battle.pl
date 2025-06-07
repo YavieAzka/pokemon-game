@@ -545,9 +545,10 @@ show_pokemon_stats(PlayerPokemon, OpponentPokemon) :-
 
 
 setParty(IdxParty, IdxBag) :-
+    IdxParty >= 0,  
     party(PartyList),
     length(PartyList, PartyLen),
-    IdxParty >= 0, IdxParty < PartyLen,
+    IdxParty < PartyLen,
     findall([SlotNum, PokemonID], inventory(SlotNum, pokeball, terisi, PokemonID), BagListWithSlots),
     length(BagListWithSlots, BagLen),
     IdxBag >= 0, IdxBag < BagLen,
