@@ -152,14 +152,16 @@ handle_fainted_pokemon_choice(kabur, _, _) :-
 handle_fainted_pokemon_choice(Choice, AlivePokemon, PlayerID) :-
     Choice \= kabur,
     (member(Choice, AlivePokemon) ->
-        %Periksa HP pokemon, jika tidak ada battle HP, gunakan original HP        (pokemon_hp(Choice, BattleHP) ->
+        % Periksa HP pokemon, jika tidak ada battle HP, gunakan original HP
+        (pokemon_hp(Choice, BattleHP) ->
             % Pokemon sudah digunakan dalam pertarungan, gunakan battle HP
-            current_HP = BattleHP
+            CurrentHP = BattleHP
         ;
             % Pokemon belum digunakan dalam pertarungan, gunakan HP asli
             player_pokemon(Choice, _, OriginalHP, _, _, _),
-            current_HP = OriginalHP
-        ),        (current_HP > 0 ->
+            CurrentHP = OriginalHP
+        ),
+        (CurrentHP > 0 ->
             % Pilihan valid - ganti Pokemon
             % Simpan HP Pokemon saat ini terlebih dahulu (jika masih punya HP)
             (pokemon_hp(PlayerID, CurrentBattleHP) ->
@@ -170,11 +172,11 @@ handle_fainted_pokemon_choice(Choice, AlivePokemon, PlayerID) :-
                     true
                 )
             ; true),
-              retract(active_pokemon(player, PlayerID)),
+            retract(active_pokemon(player, PlayerID)),
             assertz(active_pokemon(player, Choice)),
             % Inisialisasi HP untuk Pokemon baru dalam konteks pertarungan
             retractall(pokemon_hp(Choice, _)),
-            assertz(pokemon_hp(Choice, current_HP)),
+            assertz(pokemon_hp(Choice, CurrentHP)),
             % Dapatkan lawan saat ini dan periksa apakah cocok dengan Pokemon baru  
             active_pokemon(opponent, CurrentOpponentID),
             (Choice = CurrentOpponentID ->
@@ -184,7 +186,8 @@ handle_fainted_pokemon_choice(Choice, AlivePokemon, PlayerID) :-
                 assertz(active_pokemon(opponent, NewOpponentID))
             ; true),
             format('Go, ~w!~n', [Choice])
-            % Pertarungan akan berlanjut secara alami setelah ini        ;
+            % Pertarungan akan berlanjut secara alami setelah ini
+        ;
             % Pokemon punya 0 HP - tanya lagi
             format('~w has 0 HP and cannot battle! Choose another Pokemon.~n', [Choice]),
             party(PartyList),
@@ -210,7 +213,8 @@ handle_fainted_pokemon_choice(Choice, AlivePokemon, PlayerID) :-
                 read(NewChoice),
                 handle_fainted_pokemon_choice(NewChoice, UpdatedAlivePokemon, PlayerID)
             )
-        )    ;
+        )
+    ;
         % Pilihan tidak valid - tanya lagi
         write('Invalid choice! Choose from available Pokemon or type "kabur"'), nl,
         party(PartyList),
@@ -229,10 +233,9 @@ handle_fainted_pokemon_choice(Choice, AlivePokemon, PlayerID) :-
             format('Available Pokemon: ~w~n', [UpdatedAlivePokemon]),
             write('Do you want to run ("kabur") or switch to another Pokemon? '), 
             read(NewChoice),
-            handle_fainted_pokemon_choice(NewChoice, UpdatedAlivePokemon, PlayerID)
+            handle_fainted_pokemon_choice(NewChoice, UpdatedAlivePokement, PlayerID)
         )
     ).
-
 
 show_action_menu :-
     show_border,
