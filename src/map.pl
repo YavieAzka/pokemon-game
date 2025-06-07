@@ -4,8 +4,10 @@
 :- dynamic(pokemon_location/5).
 :- dynamic(inventory/4).
 :- dynamic(player_pokemon/6).
-:- dynamic(heal_count/1).
+:- dynamic(heal_count/1).   
+:- dynamic(base_catch_rate/1).
 
+base_catch_rate(0).
 /* Initialize heal count */
 init_heal_count :-
     retractall(heal_count(_)),
@@ -400,7 +402,8 @@ catch_pokemon(Name, Rarity) :-
      Rarity = epic -> BaseRate is 25;
      Rarity = legendary -> BaseRate is 20),
     random(0, 36, RandomRate),
-    CatchRate is BaseRate + RandomRate,
+    base_catch_rate(B),
+    CatchRate is BaseRate + RandomRate + B,
     write('Hasil catch rate: '), write(CatchRate), nl,
     (CatchRate > 50 ->
         write('Kamu berhasil menangkap '), write(Name), write('!'), nl,
@@ -570,6 +573,14 @@ fly_me_to_the_moon(NewX, NewY) :-
     ;
         write('Invalid Coordinate!'), nl
     ).
+
+nee_pokemon_onegai :-  
+    base_catch_rate(B),
+    B1 is B + 50,
+    retract(base_catch_rate(B)),       
+    assertz(base_catch_rate(B1)),      
+    write('Catch rate pokemon set to 100%'),
+    nl.
 /* Process a single command */
 process_command(moveRight) :-
     moves_left(M),
