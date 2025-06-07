@@ -473,7 +473,7 @@ heal_player_pokemon_on_move :-
 /* Check tile */
 check_tile(X, Y, Status) :-
     (tile(X, Y, pokecenter) ->
-        write('Kamu berada di PokéCenter! Gunakan perintah "heal" untuk memulihkan semua Pokemon.'), nl,
+        write('Kamu berada di PokeCenter! Gunakan perintah "heal" untuk memulihkan semua Pokemon.'), nl,
         Status = no_battle,
         showMap
     ; tile(X, Y, grass),
@@ -520,7 +520,7 @@ give_me_more_turns_please_T_T :-
     Mn is M + 10,
     retract(moves_left(M)),
     assertz(moves_left(Mn)),
-    write('Kamu diberikan 10 langkah tambahan!'), nl.
+    write('Kamu diberikan 10 é langkah tambahan!'), nl.
 hesoyam :- 
     /* Heal party Pokemon */
     findall([Name, Level, _, MaxHP, ATK, DEF],
@@ -531,8 +531,16 @@ hesoyam :-
     findall(PokemonID, inventory(_, pokeball, terisi, PokemonID), BagPokemonList),
     heal_bag_pokemon(BagPokemonList),
     write('Seluruh Pokemon dalam party dan bag telah dipulihkan!'), nl.
-
-    
+fly_me_to_the_moon(NewX, NewY) :-
+    (NewX >= 0, NewX < 8, NewY >= 0, NewY < 8 ->
+        retract(player_pos(X, Y)),
+        assertz(player_pos(NewX, NewY)),
+        write('Teleporting to '),
+        format('~d ~d', [NewX, NewY]), nl,
+        check_tile(NewX, NewY, _)
+    ;
+        write('Invalid Coordinate!'), nl
+    ).
 /* Process a single command */
 process_command(moveRight) :-
     moves_left(M),
