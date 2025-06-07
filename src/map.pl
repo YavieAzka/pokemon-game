@@ -423,6 +423,24 @@ catch_pokemon(Name, _) :-
     showMap,
     !.
 
+show_battle_pokemon_stats(PokemonName) :-
+    player_pokemon(PokemonName, Level, CurrentHP, MaxHP, ATK, DEF),
+    pokemon(PokemonName, Rarity, Type, _, _, _, _, _, Skill1, Skill2, _),
+    write('----------------------------------------'), nl,
+    format('~w (Level ~w)~n', [PokemonName, Level]),
+    format('Type: ~w~n', [Type]),
+    format('Rarity: ~w~n', [Rarity]),
+    format('HP: ~w/~w~n', [CurrentHP, MaxHP]),
+    format('Attack: ~w~n', [ATK]),
+    format('Defense: ~w~n', [DEF]),
+    write('Skills:'), nl,
+    % Handle skills properly
+    format('1. ~w~n', [Skill1]),
+    (Skill2 \= none -> 
+        format('2. ~w~n', [Skill2])
+    ; true),
+    write('----------------------------------------'), nl.
+
 /* Select player's Pokemon for battle */
 select_player_pokemon(PlayerPokemon) :-
     party(PokemonList),
