@@ -1,17 +1,16 @@
 :- dynamic(pokemon/11).
 :- dynamic(evolution_level/3).
 
-
 % ==================
 % FAKTA: pokemon(Name, Rarity, Type, Level, EXP, HP, ATK, DEF, Skill1, Skill2, EvolvedForm)
 % ==================
 
 pokemon(charmander, common, fire, 1, 0, 35, 15, 10, scratch, ember, charmeleon).
-pokemon(squirtle, common, water, 1, 0, 40, 12, 15, tackle, water_gun, wartotle).
+pokemon(squirtle, common, water, 1, 0, 40, 12, 15, tackle, water_gun, wartortle).
 pokemon(pidgey, common, flying, 1, 0, 30, 14, 10, tackle, gust, none).
-pokemon(charmeleon, common, fire, 1, 0, 0, 0, 0, ember, fire_spin, none).
-pokemon(wartortle, common, water, 1, 0, 0, 0, 0, water_gun, bubble, none).
-pokemon(pikachu, rare, electric, 1, 0, 30, 16, 10, shock, quick_attack, none).
+pokemon(charmeleon, common, fire, 1, 0, 53, 24, 19, ember, fire_spin, none).
+pokemon(wartortle, common, water, 1, 0, 58, 21, 24, water_gun, bubble, none).
+pokemon(pikachu, rare, electric, 1, 0, 30, 16, 10, thunder_shock, quick_attack, none).
 pokemon(geodude, rare, rock, 1, 0, 30, 20, 25, tackle, rock_throw, none).
 pokemon(snorlax, epic, normal, 1, 0, 70, 30, 20, tackle, rest, none).
 pokemon(articuno, legendary, ice, 1, 0, 60, 28, 35, gust, ice_shard, none).
@@ -29,11 +28,11 @@ pokemon(mewtwo, legendary, psychic, 20, 0, 250, 300, 250, psychic_blast, mind_sh
 baseExpRarity(common, 20).
 baseExpRarity(rare, 30).
 baseExpRarity(epic, 40).
-baseExpRarity(legendary, 50).
+baseExpRarity(legendary, 50).            
 
 % ==================
 % FAKTA: baseEXPGivenRarity(Rarity, BaseExpGivenRarity)
-% ==================
+% ==================   
 baseEXPGivenRarity(common, 10).
 baseEXPGivenRarity(rare, 20).
 baseEXPGivenRarity(epic, 30).
@@ -67,7 +66,7 @@ can_level_up(CurrentExp, Rarity, CurrentLevel) :-
 % ==================
 get_skill2(Name, Level, Skill2) :- 
     (
-        Level >= 10,
+        Level >= 5,
         (Name = charmander, Skill2 = ember
         ; Name = squirtle, Skill2 = water_gun
         ; Name = pidgey, Skill2 = gust
@@ -80,50 +79,14 @@ get_skill2(Name, Level, Skill2) :-
     ; Skill2 = none
     ).
 
-% ==================
-% Rule: Level Up
-% ==================
-
-level_up(Name, Rarity, Type, CurrentLevel, CurrentExp, CurrentHP, CurrentATK, CurrentDEF, CurrentSkill1, _CurrentSkill2, EvolvedForm):-
-    can_level_up(CurrentExp, Rarity, CurrentLevel),
-    required_exp(Rarity, CurrentLevel, ExpNeeded),
-    NewLevel is CurrentLevel + 1, 
-    NewExp is CurrentExp - ExpNeeded,
-    NewHP is CurrentHP + 2, 
-    NewATK is CurrentATK + 1, 
-    NewDEF is CurrentDEF + 1, 
-    NewSkill1 = CurrentSkill1,
-    get_skill2(Name, NewLevel, NewSkill2), 
-    retract(pokemon(Name, Rarity, Type, _, _, _, _, _, _, _, _)),
-    assertz(pokemon(Name, Rarity, Type, NewLevel, NewExp, NewHP, NewATK, NewDEF, NewSkill1, NewSkill2, EvolvedForm)),
-    format('~w leveled up to level ~w!~n', [Name, NewLevel]),
-    format('HP: ~w -> ~w, ATK: ~w -> ~w, DEF: ~w -> ~w~n', [CurrentHP, NewHP, CurrentATK, NewATK, CurrentDEF, NewDEF]),
-    format('Skill1: ~w, Skill2: ~w~n', [NewSkill1, NewSkill2]), !.
-
-level_up(Name, _, _, _, _, _, _, _, _, _, _) :-
-    format('Cannot level up ~w: insufficient EXP or invalid pokemon. ~n', [Name]),
-    !.
-% ==================
-% Rule: Level Up Pokemon
-% ==================
-level_up_pokemon(Name) :-
-    pokemon(Name, Rarity, Type, Level, Exp, HP, ATK, DEF, Skill1, Skill2, EvolvedForm),
-    ( level_up(Name, Rarity, Type, Level, Exp, HP, ATK, DEF, Skill1, Skill2, EvolvedForm) ->
-        evolve(Name, _)
-    ; true).
 
 % ==================
 % FAKTA: evolution_level(PokemonName, TargetEvolutionName, RequiredLevel)
 % ==================
-evolution_level(charmander, charmeleon, 15).
-evolution_level(squirtle, wartortle, 15).
+evolution_level(charmander, charmeleon, 10).
+evolution_level(squirtle, wartortle, 10).
 
-% % ==================
-% % RULE: can_evolve
-% % ================== 
-% can_evolve(Name, CurrentLevel, EvolvedForm):- 
-%     evolution_level(Name, EvolvedForm, RequiredLevel),
-%     CurrentLevel >= RequiredLevel.
+
 
 % ==================
 % RULE: Evolve
@@ -133,11 +96,11 @@ evolve(Name, NewName) :-
     EvolvedForm \= none, 
     evolution_level(Name, EvolvedForm, RequiredLevel),
     Level >= RequiredLevel,
-    pokemon(EvolvedForm, _, _, _, _, _, _, _, EvolvedSkill1, EvolvedSkill2, _),
+    pokemon(EvolvedForm, _, _, _, _, NewHP, NewATK, NewDEF, EvolvedSkill1, EvolvedSkill2, _),
     retract(pokemon(Name, Rarity, Type, _, _, _, _, _, _, _, _)),
-    assertz(pokemon(EvolvedForm, Rarity, Type, Level, Exp, HP, ATK, DEF, EvolvedSkill1, EvolvedSkill2, none)),
+    assertz(pokemon(EvolvedForm, Rarity, Type, Level, Exp, NewHP, NewATK, NewDEF, EvolvedSkill1, EvolvedSkill2, none)),
+    retractall(player_pokemon(Name, _, _, _, _, _)),
+    assertz(player_pokemon(EvolvedForm, Level, NewHP, NewHP, NewATK, NewDEF)),
     NewName = EvolvedForm,
     format('~w berevolusi menjadi ~w!~n', [Name, EvolvedForm]), !.
 
-evolve(Name, _) :-
-    format('Cannot evolve ~w: level too low or no evolved form', [Name]), !.

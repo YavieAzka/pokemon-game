@@ -9,7 +9,7 @@
 % ==========================
 % skill(NamaSkill, Tipe, Power, EfekID)
 skillPokemon(tackle, normal, 35, no_effect).
-skillPokemon(scracth, normal, 35, no_effect) .
+skillPokemon(scratch, normal, 35, no_effect) .
 skillPokemon(ember, fire, 40, burn_effect).
 skillPokemon(water_gun, water, 40, no_effect).
 skillPokemon(gust, flying, 30, no_effect).
@@ -49,10 +49,10 @@ effectType(area_damage_effect, area_damage).
 % DETAIL EFEK
 % ==========================
 
-effectDetail(burn_effect, burn_data(0.1, 3, 2)).         
+effectDetail(burn_effect, burn_data(1.0, 3, 2)).         
 effectDetail(dot_effect, dot_data(5, 2)).                
-effectDetail(debuff_atk_effect, debuff_data(atk, 0.1, -3)).
-effectDetail(paralyze_effect, paralyze_data(0.1, 0.2)).     
+effectDetail(debuff_atk_effect, debuff_data(atk, 1.0, -3)).
+effectDetail(paralyze_effect, paralyze_data(1.0, 1.0)).     
 effectDetail(heal_sleep_effect, heal_data(0.4, 1)).       
 
 % ====================================
@@ -113,7 +113,7 @@ calculateDamage(Skill, TipeTarget, Atk, Def, BaseDmg, TotalDmg) :-
 % OUTPUT EFEK
 % ==========================
 evalEffect(Skill, OutputEff):-
-    skill(Skill,_,_, EffectID),
+    skillPokemon(Skill,_,_, EffectID),
     effectType(EffectID, Type),
     (
         Type = none -> OutputEff = none;
@@ -122,29 +122,35 @@ evalEffect(Skill, OutputEff):-
     ).
 
 % applyEff akan mengaplikasikan efek ke target berdasarkan probabilitas
+% Fix burn effect application
 applyEff(burn_data(Chance, Dmg, Dur), burn, Applied) :-
-    \+ is_status_immune(Target),
-    isSuceed(Chance),
     active_pokemon(enemy, Target),
+    \+ is_status_immune(Target),
+    isSucceed(Chance),
+    % Store duration with effect
     assertz(status_effect(Target, burn(Dmg, Dur))),
+    format('~w was burned! Will take ~w damage for ~w turns~n', [Target, Dmg, Dur]),
     Applied = burn_applied.
 
+% Fix dot effect application
 applyEff(dot_data(Dmg, Dur), dot, Applied) :-
-    \+ is_status_immune(Target),
     active_pokemon(enemy, Target),
+    \+ is_status_immune(Target),
+    % Store duration with effect
     assertz(status_effect(Target, dot(Dmg, Dur))),
+    format('~w is caught in fire spin! Will take ~w damage for ~w turns~n', [Target, Dmg, Dur]),
     Applied = dot_applied.
 
 applyEff(debuff_data(Stat, Chance, Delta), debuff, Applied) :-
     \+ is_status_immune(Target),
-    isSuceed(Chance),
+    isSucceed(Chance),
     active_pokemon(enemy, Target),
     assertz(status_effect(Target, debuff(Stat, Delta))),
     Applied = debuff_applied.
 
 applyEff(paralyze_data(Chance, FailChance), paralyze, Applied) :-
     \+ is_status_immune(Target),
-    isSuceed(Chance),
+    isSucceed(Chance),
     active_pokemon(enemy, Target),
     assertz(status_effect(Target, paralyze(FailChance))),
     Applied = paralyze_applied.
@@ -155,7 +161,7 @@ applyEff(heal_data(Percent, Turns), heal, Applied) :-
     Applied = heal_applied.
 
 % Menghasilkan true jika angka acak <= Chance
-isSuceed(Chance) :-
+isSucceed(Chance) :-
     random(0.0, 1.0, R),
     R =< Chance.
 
@@ -166,7 +172,7 @@ isSuceed(Chance) :-
 applyEff(confuse_data(Chance, Turns), confuse, Applied) :-
     active_pokemon(enemy, Target),
     \+ is_status_immune(Target),  
-    isSuceed(Chance),
+    isSucceed(Chance),
     assertz(status_effect(Target, confuse(Turns))),
     Applied = confuse_applied.
 
@@ -187,3 +193,6 @@ set_current_hp(Pokemon, NewHP) :-
 % FINAL BOSS ADDITION: MEWTWO IMMUNITY
 % ====================================
 is_status_immune(mewtwo).  
+
+% Add this after skillPokemon is selected in use_skill
+% Display effect information after damage calculation

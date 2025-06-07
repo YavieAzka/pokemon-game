@@ -44,7 +44,7 @@ init_pokemon_from_list([Name|Rest]) :-
     pokemon(Name, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
     (   pokemon_location(Name, _, _, _, Level) ->
         true
-    ;   Level = 5
+    ;   Level = 1
     ),
     assertz(player_pokemon(Name, Level, MaxHP, MaxHP, ATK, DEF)),
     init_pokemon_from_list(Rest).
@@ -411,21 +411,54 @@ catch_pokemon(Name, _) :-
     !.
 
 /* Select player's Pokémon for battle */
+% Show detailed stats for one Pokemon
+% Show detailed stats for one Pokemon
+show_battle_pokemon_stats(PokemonName) :-
+    player_pokemon(PokemonName, Level, CurrentHP, MaxHP, ATK, DEF),
+    pokemon(PokemonName, Rarity, Type, _, _, _, _, _, Skill1, Skill2, _),
+    write('----------------------------------------'), nl,
+    format('~w (Level ~w)~n', [PokemonName, Level]),
+    format('Type: ~w~n', [Type]),
+    format('Rarity: ~w~n', [Rarity]),
+    format('HP: ~w/~w~n', [CurrentHP, MaxHP]),
+    format('Attack: ~w~n', [ATK]),
+    format('Defense: ~w~n', [DEF]),
+    write('Skills:'), nl,
+    % Handle skills properly
+    format('1. ~w~n', [Skill1]),
+    (Skill2 \= none -> 
+        format('2. ~w~n', [Skill2])
+    ; true),
+    write('----------------------------------------'), nl.
+
+% Modified select_player_pokemon with stats display
 select_player_pokemon(PlayerPokemon) :-
     party(PokemonList),
     (PokemonList \= [] ->
-        write('Pilih Pokemon untuk bertarung: '), write(PokemonList), nl,
+        write('Available Pokemon:'), nl,
+        % Show stats for each Pokemon in party
+        forall(member(Pokemon, PokemonList), 
+            show_battle_pokemon_stats(Pokemon)
+        ),
+        write('Choose your Pokemon (type the name): '),
         read(PlayerPokemon),
-        member(PlayerPokemon, PokemonList),
-        write('Kamu memilih '), write(PlayerPokemon), write('!'), nl
-    ;
-        write('Kamu tidak memiliki Pokemon di party!'), nl,
+        (member(PlayerPokemon, PokemonList) ->
+            format('You chose ~w!~n', [PlayerPokemon])
+        ;   
+            write('Invalid choice! Please select a Pokemon from your party.'), nl,
+            fail
+        )
+    ;   
+        write('You have no Pokemon in your party!'), nl,
         fail
     ).
 
 /* Interact with Pokémon */
+/* Interact with Pokémon */
 interact(Name, Rarity, Status) :-
-    write('Pilih opsi (1 untuk Bertarung, 2 untuk Tangkap, 3 untuk Kabur): '), read(Choice), nl,
+    write('Pilih opsi (1 untuk Bertarung, 2 untuk Tangkap, 3 untuk Kabur): '), 
+    read(Choice), 
+    nl,
     (Choice = 1 ->
         select_player_pokemon(PlayerPokemon),
         start_battle(PlayerPokemon, Name),
@@ -441,7 +474,6 @@ interact(Name, Rarity, Status) :-
         write('Pilihan salah! Masukkan 1, 2, atau 3.'), nl,
         interact(Name, Rarity, Status)
     ).
-
 /* Heal 20% HP of all Pokémon */
 heal_player_pokemon_on_move :-
     player_pokemon(Name, Level, CurrentHP, MaxHP, ATK, DEF), 
