@@ -14,7 +14,7 @@ init_heal_count :-
 /* Initialize moves */
 init_moves :-
     retractall(moves_left(_)),
-    assertz(moves_left(2)).
+    assertz(moves_left(20)).
 
 /* Initialize player position */
 init_player :-
@@ -23,7 +23,7 @@ init_player :-
     retractall(player_pos(_, _)),
     assertz(player_pos(X, Y)).
 
-/* Initialize Pokémon Center */
+/* Initialize Pokemon Center */
 init_pokecenter :-
     random(0, 8, X),
     random(0, 8, Y),
@@ -59,7 +59,7 @@ is_grass_empty(X, Y) :-
     tile(X, Y, grass),
     \+ pokemon_location(_, _, X, Y, _).
 
-/* Check if tile is valid for common Pokémon */
+/* Check if tile is valid for common Pokemon */
 is_valid_for_common(X, Y) :-
     (tile(X, Y, grass); \+ tile(X, Y, _)),
     \+ player_pos(X, Y),
@@ -84,7 +84,7 @@ init_grass(_, 0) :-
     write('Error: Gagal menempatkan rumput, tidak cukup petak kosong!'), nl,
     fail.
 
-/* Initialize common Pokémon */
+/* Initialize common Pokemon */
 init_common(0, _) :- !.
 init_common(N, Tries) :-
     Tries > 0,
@@ -126,7 +126,7 @@ random_select(Element, List) :-
     random(0, Len, Index),
     get_nth(Index, List, Element).
 
-/* Select Pokémon by rarity */
+/* Select Pokemon by rarity */
 select_pokemon_by_rarity(Rarity, Name) :-
     findall(PkmnName,
             (pokemon(PkmnName, Rarity, _, _, _, _, _, _, _, _, _), PkmnName \== mewtwo),
@@ -134,7 +134,7 @@ select_pokemon_by_rarity(Rarity, Name) :-
     PokemonList \= [],
     random_select(Name, PokemonList).
 
-/* Initialize Pokémon with rarity */
+/* Initialize Pokemon with rarity */
 init_pokemon_rarity(0, _, _) :- !.
 init_pokemon_rarity(N, Rarity, Tries) :-
     Tries > 0,
@@ -155,7 +155,7 @@ init_pokemon_rarity(_, _, 0) :-
     write('Error: Gagal menempatkan Pokemon, tidak cukup petak rumput kosong!'), nl,
     fail.
 
-/* Initialize all Pokémon */
+/* Initialize all Pokemon */
 init_pokemon :-
     init_pokemon_rarity(1, legendary, 100),
     init_pokemon_rarity(3, epic, 100),
@@ -242,7 +242,7 @@ showMap :-
     write('Move left: '), write(T), nl, nl,
     print_map_big_blocks(0).
 
-/* Show Pokémon locations for debugging */
+/* Show Pokemon locations for debugging */
 show_pokemon_locations :-
     pokemon_location(Name, Rarity, X, Y, Level),
     write('Pokemon: '), write(Name), write(', Rarity: '), write(Rarity),
@@ -250,24 +250,24 @@ show_pokemon_locations :-
     fail.
 show_pokemon_locations.
 
-/* Heal all Pokémon */
+/* Heal all Pokemon */
 heal :-
     player_pos(X, Y),
     tile(X, Y, pokecenter),
     heal_count(Count),
     Count > 0,
-    /* Heal party Pokémon */
+    /* Heal party Pokemon */
     findall([Name, Level, _, MaxHP, ATK, DEF],
             player_pokemon(Name, Level, _, MaxHP, ATK, DEF),
             PartyPokemonList),
     heal_all_pokemon(PartyPokemonList),
-    /* Heal bag Pokémon */
+    /* Heal bag Pokemon */
     findall(PokemonID, inventory(_, pokeball, terisi, PokemonID), BagPokemonList),
     heal_bag_pokemon(BagPokemonList),
     NewCount is Count - 1,
     retract(heal_count(Count)),
     assertz(heal_count(NewCount)),
-    write('Seluruh Pokémon dalam party dan bag telah dipulihkan!'), nl,
+    write('Seluruh Pokemon dalam party dan bag telah dipulihkan!'), nl,
     write('Heal tersisa: '), write(NewCount), nl,
     moves_left(T),
     write('Turn tersisa: '), write(T), nl,
@@ -276,7 +276,7 @@ heal :-
 heal :-
     player_pos(X, Y),
     \+ tile(X, Y, pokecenter),
-    write('Kamu tidak berada di PokéCenter! Cari petak dengan simbol H.'), nl,
+    write('Kamu tidak berada di PokeCenter! Cari petak dengan simbol H.'), nl,
     showMap,
     fail.
 heal :-
@@ -286,14 +286,14 @@ heal :-
     showMap,
     fail.
 
-/* Helper to heal all party Pokémon */
+/* Helper to heal all party Pokemon */
 heal_all_pokemon([]).
 heal_all_pokemon([[Name, Level, _, MaxHP, ATK, DEF]|Rest]) :-
     retractall(player_pokemon(Name, Level, _, MaxHP, ATK, DEF)),
     assertz(player_pokemon(Name, Level, MaxHP, MaxHP, ATK, DEF)),
     heal_all_pokemon(Rest).
 
-/* Helper to heal all bag Pokémon */
+/* Helper to heal all bag Pokemon */
 heal_bag_pokemon([]).
 heal_bag_pokemon([Name|Rest]) :-
     pokemon(Name, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
@@ -391,7 +391,7 @@ moveRight :-
     ).
 
 
-/* Catch Pokémon */
+/* Catch Pokemon */
 catch_pokemon(Name, Rarity) :-
     count_empty_pokeballs(EmptyCount),
     EmptyCount > 0,
@@ -423,7 +423,7 @@ catch_pokemon(Name, _) :-
     showMap,
     !.
 
-/* Select player's Pokémon for battle */
+/* Select player's Pokemon for battle */
 select_player_pokemon(PlayerPokemon) :-
     party(PokemonList),
     (PokemonList \= [] ->
@@ -436,7 +436,7 @@ select_player_pokemon(PlayerPokemon) :-
         fail
     ).
 
-/* Interact with Pokémon */
+/* Interact with Pokemon */
 interact(Name, Rarity, Status) :-
     write('Pilih opsi (1 untuk Bertarung, 2 untuk Tangkap, 3 untuk Kabur): '), read(Choice), nl,
     (Choice = 1 ->
@@ -455,7 +455,7 @@ interact(Name, Rarity, Status) :-
         interact(Name, Rarity, Status)
     ).
 
-/* Heal 20% HP of all Pokémon */
+/* Heal 20% HP of all Pokemon */
 heal_player_pokemon_on_move :-
     player_pokemon(Name, Level, CurrentHP, MaxHP, ATK, DEF), 
     HealAmount is round(MaxHP * 0.20),
@@ -473,7 +473,7 @@ heal_player_pokemon_on_move :-
 /* Check tile */
 check_tile(X, Y, Status) :-
     (tile(X, Y, pokecenter) ->
-        write('Kamu berada di PokéCenter! Gunakan perintah "heal" untuk memulihkan semua Pokémon.'), nl,
+        write('Kamu berada di PokéCenter! Gunakan perintah "heal" untuk memulihkan semua Pokemon.'), nl,
         Status = no_battle,
         showMap
     ; tile(X, Y, grass),
@@ -513,6 +513,26 @@ showStats :- process_command(showStats).
 heal :- process_command(heal).
 switchPokemon :- process_command(switchPokemon).
 
+/* Cheat Code */
+xd0412357031b03 :- show_pokemon_locations.
+give_me_more_turns_please_T_T :-
+    moves_left(M),
+    Mn is M + 10,
+    retract(moves_left(M)),
+    assertz(moves_left(Mn)),
+    write('Kamu diberikan 10 langkah tambahan!'), nl.
+hesoyam :- 
+    /* Heal party Pokemon */
+    findall([Name, Level, _, MaxHP, ATK, DEF],
+            player_pokemon(Name, Level, _, MaxHP, ATK, DEF),
+            PartyPokemonList),
+    heal_all_pokemon(PartyPokemonList),
+    /* Heal bag Pokemon */
+    findall(PokemonID, inventory(_, pokeball, terisi, PokemonID), BagPokemonList),
+    heal_bag_pokemon(BagPokemonList),
+    write('Seluruh Pokemon dalam party dan bag telah dipulihkan!'), nl.
+
+    
 /* Process a single command */
 process_command(moveRight) :-
     moves_left(M),
@@ -566,8 +586,7 @@ process_command(showStats) :-
         write('Langkah yang tersisa sudah habis! Saatnya menghadapi bos terakhir...'), nl,
         start_boss_battle
     ;
-        show_party_stats,
-        showMap
+        show_party_stats
     ).
 
 process_command(heal) :-
@@ -608,7 +627,7 @@ process_command(switchPokemon) :-
                     (setParty(IdxParty, IdxBag) ->
                         showMap
                     ;
-                        write('Gagal menukar Pokémon! Coba lagi.'), nl,
+                        write('Gagal menukar Pokemon! Coba lagi.'), nl,
                         showMap
                     )
                 ; Choice = 2 ->
@@ -616,7 +635,7 @@ process_command(switchPokemon) :-
                     (setParty(-1, IdxBag) ->
                         showMap
                     ;
-                        write('Gagal menambah Pokémon! Coba lagi.'), nl,
+                        write('Gagal menambah Pokemon! Coba lagi.'), nl,
                         showMap
                     )
                 ; Choice = 1, PartyList = [] ->
@@ -633,7 +652,7 @@ process_command(switchPokemon) :-
                 (setParty(IdxParty, IdxBag) ->
                     showMap
                 ;
-                    write('Gagal menukar Pokémon! Coba lagi.'), nl,
+                    write('Gagal menukar Pokemon! Coba lagi.'), nl,
                     showMap
                 )
             ;
@@ -655,3 +674,8 @@ print_party([Pokemon|Rest], N) :-
 /* Start game */
 moveStart :-
     start_game.
+
+% Cheat code:
+% xd0412357031b03 : menampilkan seluruh lokasi pokemon di map
+% give_me_more_turns_please_T_T: memberikan 10 move tambahan kepada player
+% HESOYAM: HP semua pokemon di dalam party dipulihkan 100% 
