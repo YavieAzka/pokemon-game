@@ -1,5 +1,10 @@
 :- dynamic(skill_cooldown/3).  
 
+% Check if a Pokemon is alive (has HP > 0)
+isAlive(Pokemon) :-
+    player_pokemon(Pokemon, _, HP, _, _, _),
+    HP > 0.
+
 % ===========================
 % Typewriter Effect (no centering, revised with [Head|Tail])
 % ===========================
