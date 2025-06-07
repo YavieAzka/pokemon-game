@@ -105,26 +105,34 @@ battle_loop :-
             ;
                 format('Available Pokemon: ~w~n', [AlivePokemon]),
                 write('Do you want to run ("kabur") or switch to another Pokemon? '), 
-                read(Choice),
-                (Choice = kabur ->
+                read(Choice),                (Choice = kabur ->
                     write('You ran away from battle!'), nl,
                     retractall(last_battle_result(_)),
                     assertz(last_battle_result(lose)),
-                    handle_battle_end
-                ; member(Choice, AlivePokemon) ->
-                    retract(active_pokemon(player, PlayerID)),
-                    assertz(active_pokemon(player, Choice)),
-                    % Get current opponent and check if it matches new Pokemon
-                    active_pokemon(opponent, CurrentOpponentID),
-                    (Choice = CurrentOpponentID ->
-                        % Need to rename opponent to avoid same name
-                        atom_concat('enemy_', Choice, NewOpponentID),
-                        retract(active_pokemon(opponent, CurrentOpponentID)),
-                        assertz(active_pokemon(opponent, NewOpponentID))
-                    ; true),
-                    format('Go, ~w!~n', [Choice]),
-                    change_turn,
-                    battle_loop
+                    handle_battle_end                ; member(Choice, AlivePokemon) ->
+                    % Check if chosen Pokemon has HP > 0
+                    player_pokemon(Choice, _, ChoiceHP, _, _, _),
+                    (ChoiceHP > 0 ->
+                        retract(active_pokemon(player, PlayerID)),
+                        assertz(active_pokemon(player, Choice)),
+                        % Initialize HP for the new Pokemon in battle context
+                        retractall(pokemon_hp(Choice, _)),
+                        assertz(pokemon_hp(Choice, ChoiceHP)),
+                        % Get current opponent and check if it matches new Pokemon
+                        active_pokemon(opponent, CurrentOpponentID),
+                        (Choice = CurrentOpponentID ->
+                            % Need to rename opponent to avoid same name
+                            atom_concat('enemy_', Choice, NewOpponentID),
+                            retract(active_pokemon(opponent, CurrentOpponentID)),
+                            assertz(active_pokemon(opponent, NewOpponentID))
+                        ; true),
+                        format('Go, ~w!~n', [Choice]),
+                        % Continue the battle - don't change turn, player continues
+                        battle_loop
+                    ;
+                        format('~w has 0 HP and cannot battle! Choose another Pokemon.~n', [Choice]),
+                        battle_loop
+                    )
                 ;
                     write('Invalid choice! Choose from available Pokemon or type "kabur"'), nl,
                     battle_loop
