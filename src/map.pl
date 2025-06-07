@@ -4,8 +4,10 @@
 :- dynamic(pokemon_location/5).
 :- dynamic(inventory/4).
 :- dynamic(player_pokemon/6).
-:- dynamic(heal_count/1).
+:- dynamic(heal_count/1).   
+:- dynamic(base_catch_rate/1).
 
+base_catch_rate(0).
 /* Initialize heal count */
 init_heal_count :-
     retractall(heal_count(_)),
@@ -400,7 +402,8 @@ catch_pokemon(Name, Rarity) :-
      Rarity = epic -> BaseRate is 25;
      Rarity = legendary -> BaseRate is 20),
     random(0, 36, RandomRate),
-    CatchRate is BaseRate + RandomRate,
+    base_catch_rate(B),
+    CatchRate is BaseRate + RandomRate + B,
     write('Hasil catch rate: '), write(CatchRate), nl,
     (CatchRate > 50 ->
         write('Kamu berhasil menangkap '), write(Name), write('!'), nl,
@@ -570,6 +573,14 @@ fly_me_to_the_moon(NewX, NewY) :-
     ;
         write('Invalid Coordinate!'), nl
     ).
+
+nee_pokemon_onegai :-  
+    base_catch_rate(B),
+    B1 is B + 50,
+    retract(base_catch_rate(B)),       
+    assertz(base_catch_rate(B1)),      
+    write('Catch rate pokemon set to 100%'),
+    nl.
 /* Process a single command */
 process_command(moveRight) :-
     moves_left(M),
@@ -713,6 +724,7 @@ moveStart :-
     start_game.
 
 % Cheat code:
-% xd0412357031b03 : menampilkan seluruh lokasi pokemon di map
-% give_me_more_turns_please_T_T: memberikan 10 move tambahan kepada player
-% HESOYAM: HP semua pokemon di dalam party dipulihkan 100% 
+% xd0412357031b03 : show every pokemon location
+% give_me_more_turns_please_T_T: add 10 additional moves to player
+% HESOYAM: heal 100% all pokemon party in party and bag
+% fly_me_to_the_moon(X, Y): teleport to tile (X, Y)
