@@ -684,6 +684,7 @@ moveStart :-
     start_game.
 
 % Cheat code:
-% xd0412357031b03 : menampilkan seluruh lokasi pokemon di map
-% give_me_more_turns_please_T_T: memberikan 10 move tambahan kepada player
-% HESOYAM: HP semua pokemon di dalam party dipulihkan 100% 
+% xd0412357031b03 : show every pokemon location
+% give_me_more_turns_please_T_T: add 10 additional moves to player
+% HESOYAM: heal 100% all pokemon party in party and bag
+% fly_me_to_the_moon(X, Y): teleport to tile (X, Y)
