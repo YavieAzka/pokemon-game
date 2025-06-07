@@ -1,175 +1,549 @@
-:- dynamic(player_pokemon/6).
-:- dynamic(status_effect/2).
+:- dynamic(in_battle/1).
+:- dynamic(active_pokemon/2).      
+:- dynamic(pokemon_hp/2).          
+:- dynamic(defending/1).           
+:- dynamic(current_turn/1).        
+:- dynamic(status_effect/2).  
+:- dynamic(turn_counter/1).
+:- dynamic(opponent_pokemon_stats/4).
 
 
-% Select pokemon from party 
-select_pokemon(Pokemon) :- 
-    player_pokemon(Pokemon, Level, CurrentHP, MaxHP, ATK, DEF),
-    write('You selected '), write(Pokemon), write('.'), nl.
+debug_msg(Msg) :-
+    write('[DEBUG] '), write(Msg), nl.
 
-% Cek apakah Pokémon hidup
-isAlive(Pokemon) :-
-    player_pokemon(Pokemon, _, CurrentHP, _, _, _),
-    CurrentHP > 0.
 
-% Choice: Defend 
-defend(Pokemon) :-
-    write(Pokemon), write(' is defending!'), nl,
-    assertz(status_effect(Pokemon, defend)).
-
-% Choice: Use Skill
-useSkill(PlayerPokemon, OpponentPokemon, Skill) :-
-    player_pokemon(PlayerPokemon, _, _, _, PlayerATK, _),
-    player_pokemon(OpponentPokemon, Level, OpponentHP, MaxHP, _, DEF),
-    pokemon(PlayerPokemon, _, _, _, _, _, _, _, PlayerSkill1, PlayerSkill2, _),
-    (Skill = PlayerSkill1 ; Skill = PlayerSkill2),
-    skillPokemon(Skill, _, Power, EffectID),
-    
-    write(PlayerPokemon), write(' uses '), write(Skill), write('!'), nl,
-    
-    pokemon(OpponentPokemon, _, OpponentType, _, _, _, _, _, _, _, _),
-    calculateDamage(Skill, OpponentType, PlayerATK, DEF, _, Damage),
-    
-    NewOpponentHP is OpponentHP - Damage,
-    write(OpponentPokemon), write(' takes '), write(Damage), write(' damage! HP: '),
-    write(OpponentHP), write(' -> '), write(NewOpponentHP), nl,
-    
-    retract(player_pokemon(OpponentPokemon, Level, OpponentHP, MaxHP, _, DEF)),
-    assertz(player_pokemon(OpponentPokemon, Level, NewOpponentHP, MaxHP, PlayerATK, DEF)),
-    
-    (NewOpponentHP =< 0 ->
-        write(OpponentPokemon), write(' has fainted!'), nl
-    ;
-        write(OpponentPokemon), write(' is still standing with HP: '), write(NewOpponentHP), nl
-    ),
-    apply_effect(Skill, PlayerPokemon, OpponentPokemon),
-    !.
-
-% Apply effect setelajh menggunakan skill
-apply_effect(SkillUsed, PlayerPokemon, OpponentPokemon) :-
-    retractall(active_pokemon(_, _)),
-    assertz(active_pokemon(player, PlayerPokemon)),
-    assertz(active_pokemon(enemy, OpponentPokemon)),
-    evalEffect(SkillUsed, _),
-    retractall(active_pokemon(_, _)).
-
-battle_loop(PlayerPokemon, OpponentPokemon) :-
-    (   \+ isAlive(PlayerPokemon) ->  
-        write('Your '), write(PlayerPokemon), write(' has fainted! Battle lost!'), nl
-    ;   \+ isAlive(OpponentPokemon) ->  
-        write(OpponentPokemon), write(' has fainted! You win!'), nl,
-        add_pokemon_to_inventory(OpponentPokemon)
-    ;   % If both Pokémon are alive, continue the battle
-        show_pokemon_stats(PlayerPokemon, OpponentPokemon),
-        write('Your turn! Choose an action:'), nl,
-        write('1. Use Skill'), nl,
-        write('2. Defend'), nl,
-        read(Action),
-        write('Action received: '), write(Action), nl, % Logging
-        (Action = 1 -> 
-            pokemon(PlayerPokemon, _, _, _, _, _, _, _, PlayerSkill1, PlayerSkill2, _),
-            write('Choose a skill: '), write(PlayerSkill1), write(' or '), write(PlayerSkill2), nl,
-            read(Skill),
-            useSkill(PlayerPokemon, OpponentPokemon, Skill),
-            opponent_turn(PlayerPokemon, OpponentPokemon),
-            battle_loop(PlayerPokemon, OpponentPokemon)
-        ; Action = 2 -> 
-            defend(PlayerPokemon),
-            opponent_turn(PlayerPokemon, OpponentPokemon),
-            battle_loop(PlayerPokemon, OpponentPokemon)
-        ; 
-            write('Invalid action! Please choose again.'), nl,
-            battle_loop(PlayerPokemon, OpponentPokemon)
-        )
-    ).
-
-% Giliran lawan
-opponent_turn(PlayerPokemon, OpponentPokemon) :-
-    isAlive(OpponentPokemon),
-    write('Opponent\'s turn! '), write(OpponentPokemon), write(' attacks!'), nl,
-    pokemon(OpponentPokemon, _, _, _, _, _, _, _, OpponentSkill1, OpponentSkill2, _),
-    useSkill(OpponentPokemon, PlayerPokemon, OpponentSkill1),
-    retract(status_effect(PlayerPokemon, defend)).
-opponent_turn(_, _).
-
-% Start Battle
 start_battle(PlayerPokemon, OpponentPokemon) :-
-    write('A wild '), write(OpponentPokemon), write(' appears!'), nl,
-    select_pokemon(PlayerPokemon),
-    write('Battle starts between '), write(PlayerPokemon), write(' and '), write(OpponentPokemon), write('!'), nl,
-    % Inisialisasi lawan
-    pokemon(OpponentPokemon, _, _, Level, _, MaxHP, ATK, DEF, _, _, _),
-    assertz(player_pokemon(OpponentPokemon, Level, MaxHP, MaxHP, ATK, DEF)),
-    battle_loop(PlayerPokemon, OpponentPokemon),
-    % Bersihkan lawan
-    retractall(player_pokemon(OpponentPokemon, _, _, _, _, _)),
-    write('Battle ended!'), nl.
-
-
-% Tambahkan Pokemon ke pokeball
-add_pokemon_to_inventory(PokemonID) :-
-    findall(SlotNum, inventory(SlotNum, pokeball, kosong, -1), EmptySlots),
-    EmptySlots \= [],
-    sort(EmptySlots, [FirstSlot|_]),
-    retract(inventory(FirstSlot, pokeball, kosong, -1)),
-    assertz(inventory(FirstSlot, pokeball, terisi, PokemonID)), !.
-
-% Gagal karena inventory penuh atau tidak ada pokeball kosong
-add_pokemon_to_inventory(_) :-
-    write('Tas penuh atau tidak ada Pokeball kosong!'), nl, fail.
-
-% Tambahkan Pokemon ke party (maksimal 4)
-addToParty(PokemonID) :-
-    party(PartyList),
-    length(PartyList, PartyLen),
-    PartyLen < 4,
-    inventory(SlotNum, pokeball, terisi, PokemonID),
-    % Update player_pokemon
-    pokemon(PokemonID, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
-    (   pokemon_location(PokemonID, _, _, _, Level) -> true
-    ;   Level = 5
-    ),
-    retractall(player_pokemon(PokemonID, _, _, _, _, _)),
-    assertz(player_pokemon(PokemonID, Level, MaxHP, MaxHP, ATK, DEF)),
-    % Add ke party
-    append(PartyList, [PokemonID], NewPartyList),
-    retract(party(PartyList)),
-    assertz(party(NewPartyList)),
-    % Hapus dari inventory
-    retract(inventory(SlotNum, pokeball, terisi, PokemonID)),
-    assertz(inventory(SlotNum, pokeball, kosong, -1)),
-    write('Pokemon '), write(PokemonID), write(' berhasil ditambahkan ke party!'), nl,
-    write('Ukuran party saat ini: '), write(PartyLen + 1), write('/4'), nl,!.
-
-addToParty(_) :-
-    party(PartyList),
-    length(PartyList, PartyLen),
-    PartyLen >= 4,
-    write('Party sudah penuh! Maksimal 4 Pokemon di party.'), nl,
-    fail.
-
-addToParty(_) :-
-    write('Pokemon tidak ditemukan di bag!'), nl,
-    fail.
-
-/* Switch Pokemon dari party dan inventory */
-% Jika IdxParty = -1, berarti menambah Pokemon ke party
-setParty(-1, IdxBag) :-
-    party(PartyList),
-    length(PartyList, PartyLen),
-    (PartyLen >= 4 ->
-        write('Party sudah penuh! Maksimal 4 Pokemon di party.'), nl,
+    PlayerPokemon = OpponentPokemon,
+    !,
+    show_border,
+    write('You cannot battle against the same Pokemon type!'), nl,
+    write('Choose a different Pokemon from your party.'), nl,
+    select_player_pokemon(NewPokemon),
+    (NewPokemon = OpponentPokemon ->
+        write('You must choose a different Pokemon!'), nl,
         fail
     ;
-        findall([SlotNum, PokemonID], inventory(SlotNum, pokeball, terisi, PokemonID), BagListWithSlots),
-        length(BagListWithSlots, BagLen),
-        IdxBag >= 0, IdxBag < BagLen,
-        nth0(IdxBag, BagListWithSlots, [SlotNum, NewPokemon]),
-        addToParty(NewPokemon)
+        start_battle(NewPokemon, OpponentPokemon)
+    ).
+
+start_battle(PlayerPokemon, OpponentPokemon) :-
+    retractall(turn_counter(_)),
+    assertz(turn_counter(1)),
+    player_pokemon(PlayerPokemon, Level, PHP, MaxHP, PATK, PDEF),
+
+    (PlayerPokemon = OpponentPokemon ->
+        atom_concat('enemy_', OpponentPokemon, EnemyName)
+    ;
+        EnemyName = OpponentPokemon
     ),
+
+    pokemon(OpponentPokemon, _, Type, _, _, BaseHP, BaseATK, BaseDEF, Skills, _, _),
+    (pokemon_location(OpponentPokemon, _, _, _, OLevel) -> true ; OLevel = 1),
+    
+
+    OMaxHP is BaseHP + (OLevel * 2),
+    OATK is BaseATK + OLevel,
+    ODEF is BaseDEF + OLevel,
+    retractall(opponent_pokemon_stats(_, _, _, _)),
+    assertz(opponent_pokemon_stats(EnemyName, OMaxHP, OATK, ODEF)),
+
+
+    retractall(in_battle(_)),
+    retractall(active_pokemon(_, _)),
+    retractall(pokemon_hp(_, _)),
+    retractall(defending(_)),
+    retractall(current_turn(_)),
+
+    assertz(in_battle(EnemyName)),
+    assertz(active_pokemon(player, PlayerPokemon)),
+    assertz(active_pokemon(opponent, EnemyName)),
+    assertz(pokemon_hp(PlayerPokemon, PHP)),
+    assertz(pokemon_hp(EnemyName, OMaxHP)),
+    assertz(current_turn(player)),
+
+    show_border,
+    format('           BATTLE START!           ~n', []),
+    show_border,
+    battle_loop.
+
+
+handle_mirror_match(2, OpponentPokemon) :-
+    format('You ran away from the wild ~w!~n', [OpponentPokemon]).
+
+handle_mirror_match(_, _) :-
+    write('Invalid choice! Battle cancelled.'), nl,
+    fail.
+
+
+battle_loop :-
+    check_if_battle_over ->
+        handle_battle_end
+    ;
+    current_turn(Turn),
+    (Turn = player ->
+        active_pokemon(player, PlayerID),
+        pokemon_hp(PlayerID, PHP),
+        
+        (PHP =< 0 ->
+            
+            show_border,
+            write('Your '), write(PlayerID), write(' fainted!'), nl,
+            
+            party(PartyList),
+            findall(Pokemon, 
+                (member(Pokemon, PartyList), 
+                 Pokemon \= PlayerID,
+                 player_pokemon(Pokemon, _, CurrentHP, _, _, _),
+                 CurrentHP > 0), 
+                AlivePokemon),
+            
+            (AlivePokemon = [] ->
+                write('No more Pokemon available! You lost!'), nl,
+                retractall(last_battle_result(_)),
+                assertz(last_battle_result(lose)),
+                handle_battle_end
+            ;
+                format('Available Pokemon: ~w~n', [AlivePokemon]),
+                write('Do you want to run ("kabur") or switch to another Pokemon? '), 
+                read(Choice),
+                (Choice = kabur ->
+                    write('You ran away from battle!'), nl,
+                    retractall(last_battle_result(_)),
+                    assertz(last_battle_result(lose)),
+                    handle_battle_end
+                ; member(Choice, AlivePokemon) ->
+                    retract(active_pokemon(player, PlayerID)),
+                    assertz(active_pokemon(player, Choice)),
+                    % Get current opponent and check if it matches new Pokemon
+                    active_pokemon(opponent, CurrentOpponentID),
+                    (Choice = CurrentOpponentID ->
+                        % Need to rename opponent to avoid same name
+                        atom_concat('enemy_', Choice, NewOpponentID),
+                        retract(active_pokemon(opponent, CurrentOpponentID)),
+                        assertz(active_pokemon(opponent, NewOpponentID))
+                    ; true),
+                    format('Go, ~w!~n', [Choice]),
+                    change_turn,
+                    battle_loop
+                ;
+                    write('Invalid choice! Choose from available Pokemon or type "kabur"'), nl,
+                    battle_loop
+                )
+            )
+        ;
+            
+            print_battle_status,
+            show_action_menu,
+            read(Action),
+            (handle_player_action(Action) ->
+                change_turn
+            ;   
+                battle_loop 
+            )
+        )
+    ; 
+        handle_enemy_turn,
+        change_turn
+    ),
+    battle_loop.
+
+change_turn :-
+    current_turn(Turn),
+    (Turn = player ->
+        retractall(current_turn(_)),
+        assertz(current_turn(opponent))
+    ;
+        retractall(current_turn(_)),
+        assertz(current_turn(player)),
+       
+        turn_counter(Current),
+        NewTurn is Current + 1,
+        retractall(turn_counter(_)),
+        assertz(turn_counter(NewTurn))
+    ).
+
+
+show_action_menu :-
+    show_border,
+    write('Choose your action:'), nl,
+    write('1. Attack'), nl,
+    write('2. Defend'), nl,
+    write('3. Use Skill'), nl,
+    show_border.
+
+
+handle_player_action(Action) :-
+    (var(Action) ->
+        write('Please enter a number between 1-5.'), nl,
+        fail
+    ; \+ number(Action) ->
+        write('Invalid input! Please enter a number.'), nl,
+        fail
+    ; Action < 1 ->
+        write('Please enter a number between 1-5.'), nl,
+        fail
+    ; Action > 5 ->
+        write('Please enter a number between 1-5.'), nl,
+        fail
+    ;
+        execute_action(Action)
+    ).
+
+
+execute_action(1) :- !, player_attack.
+execute_action(2) :- !, player_defend.
+execute_action(3) :- 
+    !,
+    active_pokemon(player, PlayerID),
+    pokemon(PlayerID, _, _, _, _, _, _, _, Skills, _, _),
+    (Skills = [] ->
+        format('~w has no skills available!~n', [PlayerID]),
+        fail
+    ;
+        use_skill
+    ).
+execute_action(4) :- !, switch_pokemon.
+execute_action(5) :- !, try_run.
+
+
+player_attack :-
+    active_pokemon(player, PlayerID),
+    active_pokemon(opponent, OpponentID),
+    player_pokemon(PlayerID, _, _, _, PATK, _),
+    opponent_pokemon_stats(OpponentID, _, _, ODEF),
+    pokemon(OpponentID, _, Type, _, _, _, _, _, _, _, _),
+    
+    calculate_basic_damage(PATK, ODEF, Type, Damage),
+    pokemon_hp(OpponentID, CurrentHP),
+    NewHP is max(0, CurrentHP - Damage),
+    retract(pokemon_hp(OpponentID, CurrentHP)),
+    assertz(pokemon_hp(OpponentID, NewHP)),
+    format('~w deals ~w damage to ~w!~n', [PlayerID, Damage, OpponentID]).
+
+player_defend :-
+    active_pokemon(player, PlayerID),
+    retractall(defending(PlayerID)),
+    assertz(defending(PlayerID)),
+    write(PlayerID), write(' takes defensive stance!'), nl,
+    write('Next attack damage will be reduced by 30%'), nl.
+
+use_skill :-
+    active_pokemon(player, PlayerID),
+    active_pokemon(opponent, OpponentID),
+    player_pokemon(PlayerID, Level, _, _, PATK, _),
+    opponent_pokemon_stats(OpponentID, _, _, ODEF),
+    pokemon(OpponentID, _, DefType, _, _, _, _, _, _, _, _),
+    pokemon(PlayerID, _, _, _, _, _, _, _, Skill1, Skill2, _),
+    
+    show_border,
+    format('Available skills for ~w:~n', [PlayerID]),
+    format('1. ~w~n', [Skill1]),
+    (Level >= 2, Skill2 \= none -> 
+        format('2. ~w~n', [Skill2]),
+        MaxChoice = 2
+    ; 
+        MaxChoice = 1
+    ),
+    format('Choose skill number (1-~w): ', [MaxChoice]),
+    read(Choice),
+    
+    (Choice = 1 -> SelectedSkill = Skill1
+    ; Choice = 2, Level >= 2, Skill2 \= none -> SelectedSkill = Skill2
+    ; write('Invalid skill choice!'), nl, fail),
+
+    calculateDamage(SelectedSkill, DefType, PATK, ODEF, BaseDmg, TotalDmg),
+    skillPokemon(SelectedSkill, SkillType, _, EffectID),
+    modifier(SkillType, DefType, TypeMod),
+    
+    pokemon_hp(OpponentID, CurrentHP),
+    NewHP is max(0, CurrentHP - TotalDmg),
+    retract(pokemon_hp(OpponentID, CurrentHP)),
+    assertz(pokemon_hp(OpponentID, NewHP)),
+    
+    format('~w uses ~w!~n', [PlayerID, SelectedSkill]),
+    (TypeMod > 1 -> write('It\'s super effective!'), nl
+    ; TypeMod < 1 -> write('It\'s not very effective...'), nl
+    ; TypeMod = 1 -> write('Attack has normal effectiveness...!'), nl
+    ; true),
+    format('Deals ~w damage to ~w!~n', [TotalDmg, OpponentID]),
+
+    effectType(EffectID, EffectType),
+    (EffectType \= none ->
+        debug_msg(format('Applying effect: ~w', [EffectType])),
+        effectDetail(EffectID, EffectData),
+        retractall(active_pokemon(enemy, _)),
+        assertz(active_pokemon(enemy, OpponentID)),
+        applyEff(EffectData, EffectType, Applied),
+        (Applied \= none ->
+            format('~w was affected by ~w!~n', [OpponentID, EffectType])
+        )
+    ; debug_msg('No effects to apply')),
     !.
 
-% Tukar Pokemon di party dengan Pokemon di bag
+
+show_border :-
+    write('----------------------------------------'), nl.
+
+calculate_basic_damage(ATK, DEF, TargetType, FinalDamage) :-
+    PowerSkill is 1,
+    BaseDamage is (PowerSkill * ATK) / (DEF * 0.2),
+    modifier(normal, TargetType, TypeMod),
+
+    active_pokemon(player, PlayerID),
+    active_pokemon(opponent, OpponentID),
+
+    (defending(PlayerID) ->
+
+        DefenseMod is 0.7,  
+        retractall(defending(PlayerID))  
+    ;   
+        DefenseMod is 1.0
+    ),
+    FinalDamage is max(1, truncate(BaseDamage * TypeMod * DefenseMod)).
+
+
+process_status_effects(PokemonID) :-
+ 
+    forall(status_effect(PokemonID, Effect),
+        process_effect(PokemonID, Effect)).
+
+process_effect(PokemonID, burn(Dmg, Dur)) :-
+    turn_counter(CurrentTurn),
+    (CurrentTurn > Dur + 1-> 
+        retract(status_effect(PokemonID, burn(Dmg, Dur))),
+        format('~w is no longer burned!~n', [PokemonID])
+    ;
+        current_turn(Turn),
+        (Turn = player -> 
+            pokemon_hp(PokemonID, CurrentHP),
+            NewHP is max(0, CurrentHP - Dmg),
+            retract(pokemon_hp(PokemonID, CurrentHP)),
+            assertz(pokemon_hp(PokemonID, NewHP)),
+            format('~w took ~w burn damage!~n', [PokemonID, Dmg])
+        ; true)
+    ).
+process_effect(PokemonID, dot(Dmg, Dur)) :-
+    pokemon_hp(PokemonID, CurrentHP),
+    NewHP is max(0, CurrentHP - Dmg),
+    retract(pokemon_hp(PokemonID, CurrentHP)),
+    assertz(pokemon_hp(PokemonID, NewHP)),
+    NewDur is Dur - 1,
+    (NewDur =< 0 ->
+        retract(status_effect(PokemonID, dot(Dmg, Dur))),
+        format('~w is no longer affected by damage over time!~n', [PokemonID])
+    ;
+        retract(status_effect(PokemonID, dot(Dmg, Dur))),
+        assertz(status_effect(PokemonID, dot(Dmg, NewDur))),
+        format('~w took ~w damage over time!~n', [PokemonID, Dmg])
+    ).
+process_effect(PokemonID, debuff(Stat, Delta)) :-
+    format('~w\'s ~w is reduced by ~w!~n', [PokemonID, Stat, abs(Delta)]).
+
+process_effect(PokemonID, paralyze(FailChance)) :-
+    (random(0.0, 1.0, R), R =< FailChance ->
+        format('~w is paralyzed and cannot move!~n', [PokemonID])
+    ; true).
+
+process_effect(PokemonID, heal_sleep(Percent, Turns)) :-
+    pokemon_hp(PokemonID, CurrentHP),
+    player_pokemon(PokemonID, _, _, MaxHP, _, _),
+    HealAmount is round(MaxHP * Percent),
+    NewHP is min(MaxHP, CurrentHP + HealAmount),
+    retract(pokemon_hp(PokemonID, CurrentHP)),
+    assertz(pokemon_hp(PokemonID, NewHP)),
+    NewTurns is Turns - 1,
+    (NewTurns =< 0 ->
+        retract(status_effect(PokemonID, heal_sleep(Percent, Turns))),
+        format('~w woke up!~n', [PokemonID])
+    ;
+        retract(status_effect(PokemonID, heal_sleep(Percent, Turns))),
+        assertz(status_effect(PokemonID, heal_sleep(Percent, NewTurns))),
+        format('~w is sleeping and restored ~w HP!~n', [PokemonID, HealAmount])
+    ).
+process_effect(PokemonID, confuse(Turns)) :-
+    NewTurns is Turns - 1,
+    (NewTurns =< 0 ->
+        retract(status_effect(PokemonID, confuse(Turns))),
+        format('~w is no longer confused!~n', [PokemonID])
+    ;
+        retract(status_effect(PokemonID, confuse(Turns))),
+        assertz(status_effect(PokemonID, confuse(NewTurns))),
+        format('~w is confused!~n', [PokemonID])
+    ).
+
+process_effect(PokemonID, area_damage(Cooldown)) :-
+    format('~w is affected by area damage!~n', [PokemonID]).
+
+% Enemy turn
+% Update handle_enemy_turn to use random actions
+handle_enemy_turn :-
+    show_border,
+    write('Enemy turn!'), nl,
+    active_pokemon(opponent, OpponentID),
+    % Random number between 1 and 100
+    enemy_attack.
+
+% Add enemy defend action
+enemy_defend :-
+    active_pokemon(opponent, OpponentID),
+    retractall(defending(OpponentID)),
+    assertz(defending(OpponentID)),
+    format('~w takes defensive stance!~n', [OpponentID]),
+    write('Next attack damage will be reduced by 30%'), nl.
+
+% Add enemy skill use
+enemy_use_skill :-
+    active_pokemon(opponent, OpponentID),
+    active_pokemon(player, PlayerID),
+    (atom_concat('enemy_', OriginalName, OpponentID) -> 
+        PokemonForSkills = OriginalName 
+    ; 
+        PokemonForSkills = OpponentID
+    ),
+    pokemon(PokemonForSkills, _, _, _, _, _, _, _, Skill1, Skill2, _),
+    (Skill2 \= none ->
+        random(1, 3, SkillChoice),
+        (SkillChoice = 1 -> SelectedSkill = Skill1 ; SelectedSkill = Skill2)
+    ;
+        SelectedSkill = Skill1
+    ),
+    % Get stats for damage calculation
+    opponent_pokemon_stats(OpponentID, _, OATK, _),
+    player_pokemon(PlayerID, _, _, _, _, PDEF),
+    pokemon(PlayerID, _, DefType, _, _, _, _, _, _, _, _),
+    
+    % Calculate and apply damage
+    calculateDamage(SelectedSkill, DefType, OATK, PDEF, BaseDmg, TotalDmg),
+    pokemon_hp(PlayerID, CurrentHP),
+    NewHP is max(0, CurrentHP - TotalDmg),
+    retract(pokemon_hp(PlayerID, CurrentHP)),
+    assertz(pokemon_hp(PlayerID, NewHP)),
+    
+    % Show skill use message
+    format('~w uses ~w!~n', [OpponentID, SelectedSkill]),
+    format('Deals ~w damage!~n', [TotalDmg]).
+
+enemy_attack :-
+    active_pokemon(opponent, OpponentID),
+    active_pokemon(player, PlayerID),
+
+    opponent_pokemon_stats(OpponentID, _, OATK, _),
+    player_pokemon(PlayerID, _, _, _, _, PDEF),
+ 
+    calculate_basic_damage(OATK, PDEF, Type, Damage),
+ 
+    pokemon_hp(PlayerID, CurrentHP),
+    NewHP is max(0, CurrentHP - Damage),
+
+    retract(pokemon_hp(PlayerID, CurrentHP)),
+    assertz(pokemon_hp(PlayerID, NewHP)),
+
+    format('~w attacks ~w!~n', [OpponentID, PlayerID]),
+    (defending(PlayerID) ->
+        format('Defense reduced damage to ~w!~n', [Damage])
+    ;
+        format('Deals ~w damage!~n', [Damage])
+    ).
+
+
+check_if_battle_over :-
+    % Check if opponent is defeated
+    (active_pokemon(opponent, OpponentID),
+    pokemon_hp(OpponentID, OHP),
+    OHP =< 0) ->
+        retractall(last_battle_result(_)),
+        assertz(last_battle_result(win)),
+        true
+    % Only check for complete party wipeout
+    ; (active_pokemon(player, PlayerID),
+       party(PartyList),
+       % Check if ANY Pokemon in party is alive
+       \+ (member(Pokemon, PartyList),
+           player_pokemon(Pokemon, _, HP, _, _, _),
+           HP > 0)) ->
+        retractall(last_battle_result(_)),
+        assertz(last_battle_result(lose)),
+        true
+    ; false.
+
+
+handle_battle_end :-
+    show_border,
+    (last_battle_result(win) ->
+        write('You won the battle!'), nl,
+        active_pokemon(opponent, OpponentID),
+        
+        pokemon(OpponentID, Rarity, Type, _, _, BaseHP, BaseATK, BaseDEF, Skills, Skill2, EvolvedForm),
+        
+        % Update party experience
+        party(PartyList),
+        update_party_exp(PartyList, Rarity, 1),  
+        
+        % Set initial stats for captured Pokemon
+        Level is 1,  
+        NewHP is BaseHP + (Level * 2),
+        NewATK is BaseATK + Level,
+        NewDEF is BaseDEF + Level,
+        
+        % Try to add to inventory
+        (add_pokemon_to_inventory(OpponentID) ->
+            % Set up player Pokemon stats
+            retractall(player_pokemon(OpponentID, _, _, _, _, _)),
+            assertz(player_pokemon(OpponentID, Level, NewHP, NewHP, NewATK, NewDEF)),
+            format('You captured ~w!~n', [OpponentID]),
+            
+            % Check if can add to party
+            party(PartyList),
+            length(PartyList, Len),
+            (Len < 4 ->
+                format('Your party has space. Add ~w to party?~n', [OpponentID]),
+                addToParty(OpponentID)
+            ;
+                format('Party is full! ~w stays in your inventory.~n', [OpponentID])
+            )
+        ;
+            write('Failed to capture Pokemon - inventory is full!'), nl
+        )
+    ; last_battle_result(lose) ->
+        write('You lost the battle!'), nl
+    ),
+    cleanup_battle_state,
+    retractall(opponent_pokemon_stats(_, _, _, _)).
+
+
+print_battle_status :-
+    show_border,
+    active_pokemon(player, PlayerID),
+    active_pokemon(opponent, OpponentID),
+    pokemon_hp(PlayerID, PHP),
+    pokemon_hp(OpponentID, OHP),
+    player_pokemon(PlayerID, Level, _, MaxHP, ATK, DEF),
+    format('~w (Lv.~w)~n', [PlayerID, Level]),
+    format('HP: ~w/~w~n', [PHP, MaxHP]),
+    format('~w~n', [OpponentID]),
+    format('HP: ~w~n', [OHP]),
+    show_border.
+
+
+show_border :-
+    write('----------------------------------------'), nl.
+
+
+
+
+show_pokemon_stats(PlayerPokemon, OpponentPokemon) :-
+    player_pokemon(PlayerPokemon, _, PlayerCurrentHP, PlayerMaxHP, PlayerATK, PlayerDEF), 
+    opponent_pokemon(OpponentPokemon, _, OpponentCurrentHP, _, _, _), 
+    write('--- Current Stats ---'), nl,
+    write('Player Pokemon: '), write(PlayerPokemon), nl,
+    write('HP: '), write(PlayerCurrentHP), write('/'), write(PlayerMaxHP), nl,
+    write('ATK: '), write(PlayerATK), nl,
+    write('DEF: '), write(PlayerDEF), nl,
+    write('Opponent Pokemon: '), write(OpponentPokemon), nl,
+    write('HP: '), write(OpponentCurrentHP), nl,
+    nl.
+
+
 setParty(IdxParty, IdxBag) :-
     IdxParty >= 0,  
     party(PartyList),
@@ -180,20 +554,20 @@ setParty(IdxParty, IdxBag) :-
     IdxBag >= 0, IdxBag < BagLen,
     nth0(IdxParty, PartyList, OldPokemon),
     nth0(IdxBag, BagListWithSlots, [SlotNum, NewPokemon]),
-    % Update player_pokemon untuk NewPokemon dan OldPokemon
+
     pokemon(NewPokemon, _, _, _, _, NewMaxHP, NewATK, NewDEF, _, _, _),
     (   pokemon_location(NewPokemon, _, _, _, NewLevel) -> true
-    ;   NewLevel = 5
+    ;   NewLevel = 1
     ),
     retractall(player_pokemon(NewPokemon, _, _, _, _, _)),
     assertz(player_pokemon(NewPokemon, NewLevel, NewMaxHP, NewMaxHP, NewATK, NewDEF)),
     pokemon(OldPokemon, _, _, _, _, OldMaxHP, OldATK, OldDEF, _, _, _),
     (   pokemon_location(OldPokemon, _, _, _, OldLevel) -> true
-    ;   OldLevel = 5
+    ;   OldLevel = 1
     ),
     retractall(player_pokemon(OldPokemon, _, _, _, _, _)),
     assertz(player_pokemon(OldPokemon, OldLevel, OldMaxHP, OldMaxHP, OldATK, OldDEF)),
-    % Update party dan inventory
+   
     replace_nth0(PartyList, IdxParty, NewPokemon, NewPartyList),
     retract(party(PartyList)),
     assertz(party(NewPartyList)),
@@ -207,25 +581,265 @@ setParty(_, _) :-
     write('Invalid index for party or bag!'), nl,
     fail.
 
-% Mengganti elemen ke-N dari list
+
 replace_nth0([_|T], 0, X, [X|T]).
 replace_nth0([H|T], N, X, [H|R]) :- N > 0, N1 is N - 1, replace_nth0(T, N1, X, R).
 
-% print party dengan numbering
+
 print_party([], _).
 print_party([Pokemon|Rest], N) :-
     format('~d. ~w~n', [N, Pokemon]),
     N1 is N + 1,
     print_party(Rest, N1).
 
-show_pokemon_stats(PlayerPokemon, OpponentPokemon) :-
-    player_pokemon(PlayerPokemon, _, PlayerCurrentHP, MaxHP, ATK, DEF),
-    player_pokemon(OpponentPokemon, _, OpponentCurrentHP, _, _, _),
-    write('--- Current Stats ---'), nl,
-    write('Player Pokemon: '), write(PlayerPokemon), nl,
-    write('HP: '), write(PlayerCurrentHP), write('/'), write(MaxHP), nl,
-    write('ATK: '), write(ATK), nl,
-    write('DEF: '), write(DEF), nl,
-    write('Opponent Pokemon: '), write(OpponentPokemon), nl,
-    write('HP: '), write(OpponentCurrentHP), nl,
-    nl.
+
+random_select(Element, List) :-
+    length(List, Len),
+    Len > 0,
+    random(0, Len, Index),
+    nth0(Index, List, Element).
+
+add_pokemon_to_inventory(PokemonID) :-
+    findall(SlotNum, inventory(SlotNum, pokeball, kosong, -1), EmptySlots),
+    EmptySlots \= [],
+    sort(EmptySlots, [FirstSlot|_]),
+
+    % Get opponent's level and stats
+    (pokemon_location(PokemonID, _, _, _, OLevel) -> true ; OLevel = 1),
+    pokemon(PokemonID, _, _, _, _, BaseHP, _, _, _, _, _),
+    
+    % Calculate HP based on level
+    MaxHP is BaseHP + (OLevel * 2),
+
+    % Update inventory
+    retract(inventory(FirstSlot, pokeball, kosong, -1)),
+    assertz(inventory(FirstSlot, pokeball, terisi, PokemonID)),
+    
+    % Update pokemon location with actual level
+    retractall(pokemon_location(PokemonID, _, _, _, _)),
+    assertz(pokemon_location(PokemonID, FirstSlot, MaxHP, MaxHP, OLevel)),
+    !.
+
+add_pokemon_to_inventory(_) :-
+    write('Tas penuh atau tidak ada Pokeball kosong!'), nl, fail.
+
+addToParty(PokemonID) :-
+    party(PartyList),
+    length(PartyList, PartyLen),
+    PartyLen < 4,
+    inventory(SlotNum, pokeball, terisi, PokemonID),
+
+    % Get new Pokemon's level
+    (pokemon_location(PokemonID, _, _, _, NewLevel) -> true ; NewLevel = 1),
+    
+    % Check if Pokemon already exists in party
+    (member(PokemonID, PartyList) ->
+        % Get existing Pokemon's level
+        player_pokemon(PokemonID, ExistingLevel, _, _, _, _),
+        % Compare levels
+        (NewLevel > ExistingLevel ->
+            format('A stronger ~w (Level ~w) was found! Replace the existing one (Level ~w)? (y/n): ', 
+                   [PokemonID, NewLevel, ExistingLevel]),
+            read(Choice),
+            handle_replace_choice(Choice, PokemonID, NewLevel, SlotNum, PartyList)
+        ;
+            format('You already have a stronger ~w (Level ~w) in your party!~n', 
+                   [PokemonID, ExistingLevel]),
+            fail
+        )
+    ;
+        % Normal add to party flow for new Pokemon
+        format('Do you want to add ~w (Level ~w) to your party? (y/n): ', [PokemonID, NewLevel]),
+        read(Choice),
+        handle_new_pokemon_choice(Choice, PokemonID, NewLevel, SlotNum, PartyList)
+    ).
+
+% Helper predicate for handling replacement choice
+handle_replace_choice(y, PokemonID, NewLevel, SlotNum, PartyList) :-
+    % Get new Pokemon stats
+    pokemon(PokemonID, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
+    % Update player_pokemon with new stats
+    retractall(player_pokemon(PokemonID, _, _, _, _, _)),
+    assertz(player_pokemon(PokemonID, NewLevel, MaxHP, MaxHP, ATK, DEF)),
+    % Update inventory
+    retract(inventory(SlotNum, pokeball, terisi, PokemonID)),
+    assertz(inventory(SlotNum, pokeball, kosong, -1)),
+    format('Replaced weaker ~w with stronger one (Level ~w)!~n', [PokemonID, NewLevel]),
+    !.
+
+handle_replace_choice(n, PokemonID, _, _, _) :-
+    format('Keeping existing ~w in party.~n', [PokemonID]),
+    !.
+
+handle_replace_choice(_, PokemonID, _, _, _) :-
+    write('Invalid choice! Please enter y or n.'), nl,
+    fail.
+
+% Helper predicate for handling new Pokemon choice
+handle_new_pokemon_choice(y, PokemonID, NewLevel, SlotNum, PartyList) :-
+    % Get new Pokemon stats
+    pokemon(PokemonID, _, _, _, _, MaxHP, ATK, DEF, _, _, _),
+    % Add to player_pokemon
+    retractall(player_pokemon(PokemonID, _, _, _, _, _)),
+    assertz(player_pokemon(PokemonID, NewLevel, MaxHP, MaxHP, ATK, DEF)),
+    % Update party
+    append(PartyList, [PokemonID], NewPartyList),
+    retract(party(PartyList)),
+    assertz(party(NewPartyList)),
+    % Update inventory
+    retract(inventory(SlotNum, pokeball, terisi, PokemonID)),
+    assertz(inventory(SlotNum, pokeball, kosong, -1)),
+    write('Pokemon '), write(PokemonID), write(' added to party!'), nl,
+    write('Party size: '), write(PartyLen + 1), write('/4'), nl,
+    !.
+
+handle_new_pokemon_choice(n, PokemonID, _, _, _) :-
+    format('~w stays in your inventory.~n', [PokemonID]),
+    !.
+
+handle_new_pokemon_choice(_, _, _, _, _) :-
+    write('Invalid choice! Please enter y or n.'), nl,
+    fail.
+
+
+cleanup_battle_state :-
+   
+    active_pokemon(player, PlayerID),
+    pokemon_hp(PlayerID, BattleHP),
+
+    player_pokemon(PlayerID, Level, _, MaxHP, ATK, DEF),
+    retract(player_pokemon(PlayerID, Level, _, MaxHP, ATK, DEF)),
+    assertz(player_pokemon(PlayerID, Level, BattleHP, MaxHP, ATK, DEF)),
+    
+
+    party(PartyList),
+    update_party_pokemon_hp(PartyList),
+    
+    retractall(in_battle(_)),
+    retractall(active_pokemon(_, _)),
+    retractall(pokemon_hp(_, _)),
+    retractall(defending(_)),
+    retractall(current_turn(_)),
+    retractall(status_effect(_, _)).
+
+
+update_party_pokemon_hp([]).
+update_party_pokemon_hp([PokemonName|Rest]) :-
+    %
+    (pokemon_hp(PokemonName, BattleHP) ->
+        player_pokemon(PokemonName, Level, _, MaxHP, ATK, DEF),
+        retract(player_pokemon(PokemonName, Level, _, MaxHP, ATK, DEF)),
+        assertz(player_pokemon(PokemonName, Level, BattleHP, MaxHP, ATK, DEF))
+    ; true),  
+    update_party_pokemon_hp(Rest).
+
+update_party_exp([PokemonName|Rest], OpponentRarity, OpponentLevel) :-
+
+    player_pokemon(PokemonName, Level, CurrentHP, MaxHP, ATK, DEF),
+    pokemon(PokemonName, Rarity, Type, _, CurrentExp, _, _, _, Skill1, CurrentSkill2, EvolvedForm),
+    
+    given_exp(OpponentRarity, OpponentLevel, ExpGain),
+    NewExp is CurrentExp + ExpGain,
+    format('~w gained ~w experience!~n', [PokemonName, ExpGain]),
+    
+
+    required_exp(Rarity, Level, RequiredExp),
+    (NewExp >= RequiredExp ->
+
+        NewLevel is Level + 1,
+        RemainingExp is NewExp - RequiredExp,
+        NewHP is MaxHP + 2,
+        NewATK is ATK + 1,
+        NewDEF is DEF + 1,
+        
+        (NewLevel >= 5 ->
+            pokemon(PokemonName, _, _, _, _, _, _, _, _, NewSkill2, _),
+            (NewSkill2 \= CurrentSkill2 ->
+                format('~w learned ~w!~n', [PokemonName, NewSkill2])
+            ; true)
+        ;
+            NewSkill2 = none
+        ),
+        
+
+        retract(player_pokemon(PokemonName, _, _, _, _, _)),
+        assertz(player_pokemon(PokemonName, NewLevel, CurrentHP, NewHP, NewATK, NewDEF)),
+        
+
+        retract(pokemon(PokemonName, Rarity, Type, _, _, _, _, _, _, _, EvolvedForm)),
+        assertz(pokemon(PokemonName, Rarity, Type, NewLevel, RemainingExp, NewHP, NewATK, NewDEF, Skill1, NewSkill2, EvolvedForm)),
+        
+        format('~w leveled up to level ~w!~n', [PokemonName, NewLevel]),
+        
+
+        check_party_evolution,
+
+        update_party_exp(Rest, OpponentRarity, OpponentLevel)
+    ;
+
+        retract(pokemon(PokemonName, Rarity, Type, Level, _, HP, ATK, DEF, Skill1, CurrentSkill2, EvolvedForm)),
+        assertz(pokemon(PokemonName, Rarity, Type, Level, NewExp, HP, ATK, DEF, Skill1, CurrentSkill2, EvolvedForm))
+    ),
+    update_party_exp(Rest, OpponentRarity, OpponentLevel).
+
+check_party_evolution :-
+    party(PartyList),
+    check_party_evolution_helper(PartyList).
+
+check_party_evolution_helper([]).
+check_party_evolution_helper([Pokemon|Rest]) :-
+
+    player_pokemon(Pokemon, Level, _, _, _, _),
+    pokemon(Pokemon, _, _, _, _, _, _, _, _, _, EvolvedForm),
+    
+
+    (EvolvedForm \= none ->
+       
+        (evolution_level(Pokemon, EvolvedForm, RequiredLevel) ->
+            
+            (Level >= RequiredLevel ->
+                evolve(Pokemon, _)
+            ; true)
+        ; true)
+    ; true),
+    
+    
+    check_party_evolution_helper(Rest).
+
+evolve(OldPokemon, NewPokemon) :-
+ 
+    player_pokemon(OldPokemon, Level, CurrentHP, _, _, _),
+    pokemon(OldPokemon, Rarity, _, _, Exp, _, _, _, _, _, EvolvedForm),
+    
+
+    NewPokemon = EvolvedForm,
+    
+    
+    pokemon(EvolvedForm, _, NewType, _, _, BaseHP, BaseATK, BaseDEF, NewSkill1, NewSkill2, FinalForm),
+    
+
+    retract(player_pokemon(OldPokemon, _, _, _, _, _)),
+    assertz(player_pokemon(NewPokemon, Level, CurrentHP, BaseHP, BaseATK, BaseDEF)),
+    
+
+    retract(pokemon(OldPokemon, _, _, _, _, _, _, _, _, _, _)),
+    assertz(pokemon(NewPokemon, Rarity, NewType, Level, Exp, BaseHP, BaseATK, BaseDEF, NewSkill1, NewSkill2, FinalForm)),
+    
+
+    party(PartyList),
+    replace_pokemon_in_party(PartyList, OldPokemon, NewPokemon, NewPartyList),
+    retract(party(PartyList)),
+    assertz(party(NewPartyList)),
+    
+
+    format('~w is evolving!~n', [OldPokemon]),
+    format('Congratulations! ~w evolved into ~w!~n', [OldPokemon, NewPokemon]),
+    !.
+
++
+replace_pokemon_in_party([], _, _, []).
+replace_pokemon_in_party([Old|Rest], Old, New, [New|NewRest]) :-
+    replace_pokemon_in_party(Rest, Old, New, NewRest).
+replace_pokemon_in_party([Other|Rest], Old, New, [Other|NewRest]) :-
+    Other \= Old,
+    replace_pokemon_in_party(Rest, Old, New, NewRest).
